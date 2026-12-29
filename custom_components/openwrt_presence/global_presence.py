@@ -6,6 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 
 from .const import DOMAIN
 from .store import ObserverStore
@@ -77,7 +78,7 @@ class GlobalPresenceCoordinator:
             for store in self.stores.values()
             for client_id in store.clients
         }
-        registry = self.hass.helpers.entity_registry.async_get(self.hass)
+        registry = er.async_get(self.hass)
         known.update(
             f"mac:{registry_entry.unique_id.removeprefix('global_mac:')}"
             for registry_entry in registry.entities.values()
