@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import cast
 from dataclasses import dataclass, field
 
 from homeassistant.core import HomeAssistant, callback
@@ -39,19 +40,21 @@ class GlobalPresenceCoordinator:
             return
         self.stores[entry_id] = store
         self.add_callbacks[entry_id] = add_entities
+        @callback
+        def client_discovered(client_id: str) -> None:
+            self._async_client_discovered(client_id)
+
         unsubscribers = [
-            store.subscribe_new_clients(
-                lambda client_id: self._async_client_discovered(client_id)
-            ),
+            store.subscribe_new_clients(client_discovered),
             store.subscribe_availability(self._async_observer_changed),
         ]
         for client_id in store.clients:
-            unsubscribers.append(
-                store.subscribe_client(
-                    client_id,
-                    lambda client_id=client_id: self._async_notify_client(client_id),
-                )
-            )
+
+            @callback
+            def client_changed(client_id: str = client_id) -> None:
+                self._async_notify_client(client_id)
+
+            unsubscribers.append(store.subscribe_client(client_id, client_changed))
         self._store_unsubscribers[entry_id] = unsubscribers
         if self._owner is None:
             self._owner = entry_id
@@ -119,13 +122,12 @@ class GlobalPresenceCoordinator:
     @callback
     def state(self, client_id: str) -> str:
         """Return home, not_home, unknown, or unavailable."""
-        states = [
-            store.clients.get(client_id).state
-            if client_id in store.clients
-            else "absent"
-            for store in self.stores.values()
-            if store.available
-        ]
+        states = []
+        for store in self.stores.values():
+            if not store.available:
+                continue
+            client = store.clients.get(client_id)
+            states.append(client.state if client is not None else "absent")
         if "present" in states:
             return "home"
         if "unknown" in states:
@@ -155,10 +157,11 @@ class GlobalPresenceCoordinator:
         )
         if store is not None:
             entry_id = next(key for key, value in self.stores.items() if value is store)
-            unsubscribe = store.subscribe_client(
-                client_id,
-                lambda client_id=client_id: self._async_notify_client(client_id),
-            )
+            @callback
+            def client_changed(client_id: str = client_id) -> None:
+                self._async_notify_client(client_id)
+
+            unsubscribe = store.subscribe_client(client_id, client_changed)
             self._store_unsubscribers[entry_id].append(unsubscribe)
         if self._owner is not None:
             self.add_callbacks[self._owner]({client_id})
@@ -182,4 +185,4 @@ def get_global_presence(hass: HomeAssistant) -> GlobalPresenceCoordinator:
     if coordinator is None:
         coordinator = GlobalPresenceCoordinator(hass)
         domain_data["global_presence"] = coordinator
-    return coordinator
+    return cast(GlobalPresenceCoordinator, coordinator)
