@@ -1,4 +1,4 @@
-""""Tests for cross-observer global presence aggregation."""
+"""Tests for cross-observer global presence aggregation."""
 
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
