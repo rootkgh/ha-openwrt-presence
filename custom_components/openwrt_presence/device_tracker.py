@@ -122,16 +122,7 @@ class OpenWrtClientTracker(ScannerEntity):
         self._client_id = client_id
         self._mac = client_id.removeprefix("mac:").upper()
         self._attr_mac_address = self._mac
-
-    @property  # type: ignore[misc]
-    def device_info(self) -> DeviceInfo:
-        """Return the client device this tracker belongs to.
-
-        Newer Home Assistant releases expose ``device_info`` on ScannerEntity
-        and expect integrations to attach trackers to a device, so the entity
-        carries no name of its own and takes the device name.
-        """
-        return DeviceInfo(
+        self._attr_device_info = DeviceInfo(
             connections={(CONNECTION_NETWORK_MAC, self._mac)},
             name=f"Client {self._mac}",
         )
@@ -186,11 +177,7 @@ class OpenWrtGlobalClientTracker(ScannerEntity):
         self._client_id = client_id
         self._mac = client_id.removeprefix("mac:").upper()
         self._attr_mac_address = self._mac
-
-    @property
-    def device_info(self) -> DeviceInfo:
-        """Attach the global tracker to the same MAC device."""
-        return DeviceInfo(
+        self._attr_device_info = DeviceInfo(
             connections={(CONNECTION_NETWORK_MAC, self._mac)},
             name=f"Client {self._mac}",
         )
