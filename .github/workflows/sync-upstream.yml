@@ -2,6 +2,8 @@ name: Review upstream updates
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * 1"
 
 permissions:
   contents: write
@@ -32,7 +34,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch --create sync/upstream-main
           git merge --no-edit upstream/main
-          git push --force-with-lease origin sync/upstream-main
+          git push --force origin sync/upstream-main
 
       - name: Open or update review pull request
         env:
