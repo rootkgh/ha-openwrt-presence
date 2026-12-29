@@ -1,4 +1,4 @@
-"""Tests for cross-observer global presence aggregation."""
+""""Tests for cross-observer global presence aggregation."""
 
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -108,4 +108,6 @@ def test_owner_handoff_keeps_global_client_known(hass) -> None:
     assert coordinator._owner == second.entry_id
     assert additions_b
     assert CLIENT_ID in additions_b[-1]
-    assert registry.async_get(registry_entry.entity_id).config_entry_id == second.entry_id
+    assert (
+        registry.async_get(registry_entry.entity_id).config_entry_id == second.entry_id
+    )
