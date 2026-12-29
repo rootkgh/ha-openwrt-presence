@@ -23,8 +23,8 @@ from .const import (
     DOMAIN,
     PLATFORMS,
 )
-from .manager import ConnectionManager
 from .global_presence import get_global_presence
+from .manager import ConnectionManager
 from .models import ProtocolError, UnsupportedObserverError
 from .runtime import OpenWrtPresenceRuntimeData
 from .store import ObserverStore
