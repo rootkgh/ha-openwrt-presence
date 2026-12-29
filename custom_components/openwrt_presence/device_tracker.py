@@ -7,7 +7,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
-
+\nfrom .global_presence import GlobalPresenceCoordinator, get_global_presence\n
 from . import OpenWrtPresenceConfigEntry
 from .config_flow import CONF_ENABLE_NEW_TRACKERS
 from .store import ObserverStore
@@ -38,6 +38,22 @@ async def async_setup_entry(
         async_add_entities([entity(client_id)])
 
     entry.async_on_unload(store.subscribe_new_clients(async_client_added))
+
+    coordinator = get_global_presence(hass)
+    global_known: set[str] = set()
+
+    @callback
+    def async_global_clients_added(client_ids: set[str]) -> None:
+        new_ids = client_ids - global_known
+        if not new_ids:
+            return
+        global_known.update(new_ids)
+        async_add_entities(
+            OpenWrtGlobalClientTracker(coordinator, client_id)
+            for client_id in sorted(new_ids)
+        )
+
+    coordinator.register(entry.entry_id, store, async_global_clients_added)
 
 
 @callback
@@ -151,6 +167,62 @@ class OpenWrtClientTracker(ScannerEntity):
             self._store.subscribe_client(self._client_id, self._async_write)
         )
         self.async_on_remove(self._store.subscribe_availability(self._async_write))
+
+    @callback
+    def _async_write(self) -> None:
+        self.async_write_ha_state()
+
+class OpenWrtGlobalClientTracker(ScannerEntity):
+    """One MAC-based tracker aggregated across all configured observers."""
+
+    _attr_has_entity_name = True
+    _attr_name = "Global Presence"
+    _attr_should_poll = False
+
+    def __init__(
+        self, coordinator: GlobalPresenceCoordinator, client_id: str
+    ) -> None:
+        self._coordinator = coordinator
+        self._client_id = client_id
+        self._mac = client_id.removeprefix("mac:").upper()
+        self._attr_mac_address = self._mac
+
+    @property
+    def device_info(self) -> DeviceInfo:
+        """Attach the global tracker to the same MAC device."""
+        return DeviceInfo(
+            connections={(CONNECTION_NETWORK_MAC, self._mac)},
+            name=f"Client {self._mac}",
+        )
+
+    @property
+    def unique_id(self) -> str:
+        """Keep one stable identity independent of observer ownership."""
+        return f"global_{self._client_id}"
+
+    @property
+    def available(self) -> bool:
+        """Reflect aggregate transport availability."""
+        return self._coordinator.state(self._client_id) != "unavailable"
+
+    @property
+    def is_connected(self) -> bool | None:
+        """Expose the aggregate presence state."""
+        state = self._coordinator.state(self._client_id)
+        if state == "home":
+            return True
+        if state == "not_home":
+            return False
+        return None
+
+    async def async_added_to_hass(self) -> None:
+        """Subscribe while this global entity is loaded."""
+        await super().async_added_to_hass()
+        self.async_on_remove(
+            self._coordinator.subscribe_client(
+                self._client_id, self._async_write
+            )
+        )
 
     @callback
     def _async_write(self) -> None:
