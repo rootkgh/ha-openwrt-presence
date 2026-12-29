@@ -69,6 +69,18 @@ class GlobalPresenceCoordinator:
         if self._owner == entry_id:
             self._owner = next(iter(self.add_callbacks), None)
             if self._owner is not None:
+                registry = er.async_get(self.hass)
+                for registry_entry in tuple(registry.entities.values()):
+                    if (
+                        registry_entry.domain == "device_tracker"
+                        and registry_entry.platform == DOMAIN
+                        and registry_entry.unique_id.startswith("global_mac:")
+                        and registry_entry.config_entry_id == entry_id
+                    ):
+                        registry.async_update_entity(
+                            registry_entry.entity_id,
+                            config_entry_id=self._owner,
+                        )
                 self.add_callbacks[self._owner](self.known_client_ids())
         self._async_observer_changed()
 
