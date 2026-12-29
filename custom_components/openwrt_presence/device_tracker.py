@@ -188,6 +188,11 @@ class OpenWrtGlobalClientTracker(ScannerEntity):
         return f"global_{self._client_id}"
 
     @property
+    def entity_registry_enabled_default(self) -> bool:
+        """Enable the global tracker by default independently of source options."""
+        return True
+
+    @property
     def available(self) -> bool:
         """Reflect aggregate transport availability."""
         return self._coordinator.state(self._client_id) != "unavailable"
