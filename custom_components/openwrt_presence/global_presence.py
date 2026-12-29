@@ -88,9 +88,7 @@ class GlobalPresenceCoordinator:
     def known_client_ids(self) -> set[str]:
         """Return MAC client IDs known by any active observer or registry."""
         known = {
-            client_id
-            for store in self.stores.values()
-            for client_id in store.clients
+            client_id for store in self.stores.values() for client_id in store.clients
         }
         registry = er.async_get(self.hass)
         known.update(
@@ -140,11 +138,12 @@ class GlobalPresenceCoordinator:
     def _all_configured_observers_available(self) -> bool:
         """Require every configured observer entry to have an available store."""
         configured_ids = {
-            entry.entry_id
-            for entry in self.hass.config_entries.async_entries(DOMAIN)
+            entry.entry_id for entry in self.hass.config_entries.async_entries(DOMAIN)
         }
-        return bool(configured_ids) and configured_ids.issubset(self.stores) and all(
-            self.stores[entry_id].available for entry_id in configured_ids
+        return (
+            bool(configured_ids)
+            and configured_ids.issubset(self.stores)
+            and all(self.stores[entry_id].available for entry_id in configured_ids)
         )
 
     @callback
@@ -155,9 +154,7 @@ class GlobalPresenceCoordinator:
             None,
         )
         if store is not None:
-            entry_id = next(
-                key for key, value in self.stores.items() if value is store
-            )
+            entry_id = next(key for key, value in self.stores.items() if value is store)
             unsubscribe = store.subscribe_client(
                 client_id,
                 lambda client_id=client_id: self._async_notify_client(client_id),
