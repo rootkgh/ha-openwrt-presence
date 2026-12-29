@@ -7,7 +7,9 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
-\nfrom .global_presence import GlobalPresenceCoordinator, get_global_presence\n
+
+from .global_presence import GlobalPresenceCoordinator, get_global_presence
+
 from . import OpenWrtPresenceConfigEntry
 from .config_flow import CONF_ENABLE_NEW_TRACKERS
 from .store import ObserverStore
@@ -171,6 +173,7 @@ class OpenWrtClientTracker(ScannerEntity):
     @callback
     def _async_write(self) -> None:
         self.async_write_ha_state()
+
 
 class OpenWrtGlobalClientTracker(ScannerEntity):
     """One MAC-based tracker aggregated across all configured observers."""
