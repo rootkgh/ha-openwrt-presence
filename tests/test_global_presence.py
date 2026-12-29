@@ -1,5 +1,6 @@
 """Tests for cross-observer global presence aggregation."""
 
+from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.openwrt_presence.const import DOMAIN
@@ -94,9 +95,17 @@ def test_owner_handoff_keeps_global_client_known(hass) -> None:
     coordinator = GlobalPresenceCoordinator(hass)
     coordinator.register(first.entry_id, store_a, additions_a.append)
     coordinator.register(second.entry_id, store_b, additions_b.append)
+    registry = er.async_get(hass)
+    registry_entry = registry.async_get_or_create(
+        "device_tracker",
+        DOMAIN,
+        f"global_{CLIENT_ID}",
+        config_entry=first,
+    )
 
     coordinator.unregister(first.entry_id)
 
     assert coordinator._owner == second.entry_id
     assert additions_b
     assert CLIENT_ID in additions_b[-1]
+    assert registry.async_get(registry_entry.entity_id).config_entry_id == second.entry_id
