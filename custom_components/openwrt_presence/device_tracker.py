@@ -181,9 +181,7 @@ class OpenWrtGlobalClientTracker(ScannerEntity):
     _attr_name = "Global Presence"
     _attr_should_poll = False
 
-    def __init__(
-        self, coordinator: GlobalPresenceCoordinator, client_id: str
-    ) -> None:
+    def __init__(self, coordinator: GlobalPresenceCoordinator, client_id: str) -> None:
         self._coordinator = coordinator
         self._client_id = client_id
         self._mac = client_id.removeprefix("mac:").upper()
@@ -221,9 +219,7 @@ class OpenWrtGlobalClientTracker(ScannerEntity):
         """Subscribe while this global entity is loaded."""
         await super().async_added_to_hass()
         self.async_on_remove(
-            self._coordinator.subscribe_client(
-                self._client_id, self._async_write
-            )
+            self._coordinator.subscribe_client(self._client_id, self._async_write)
         )
 
     @callback
