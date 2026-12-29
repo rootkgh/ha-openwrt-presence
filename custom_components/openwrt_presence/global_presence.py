@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import cast
 from dataclasses import dataclass, field
+from typing import cast
 
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
@@ -40,6 +40,7 @@ class GlobalPresenceCoordinator:
             return
         self.stores[entry_id] = store
         self.add_callbacks[entry_id] = add_entities
+
         @callback
         def client_discovered(client_id: str) -> None:
             self._async_client_discovered(client_id)
@@ -157,6 +158,7 @@ class GlobalPresenceCoordinator:
         )
         if store is not None:
             entry_id = next(key for key, value in self.stores.items() if value is store)
+
             @callback
             def client_changed(client_id: str = client_id) -> None:
                 self._async_notify_client(client_id)
