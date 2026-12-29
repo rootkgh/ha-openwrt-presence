@@ -8,9 +8,8 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .global_presence import GlobalPresenceCoordinator, get_global_presence
-
 from . import OpenWrtPresenceConfigEntry
+from .global_presence import GlobalPresenceCoordinator, get_global_presence
 from .config_flow import CONF_ENABLE_NEW_TRACKERS
 from .store import ObserverStore
 
