@@ -278,10 +278,13 @@ async def test_global_tracker_survives_owner_observer_unload(hass) -> None:
         assert hass.states.get(second_source.entity_id).state == STATE_HOME
         assert hass.states.get(global_entity_id).state == STATE_HOME
         assert global_registry_entry.config_entry_id == first.entry_id
-        assert sum(
-            item.unique_id == f"global_{CLIENT_ID}"
-            for item in registry.entities.values()
-        ) == 1
+        assert (
+            sum(
+                item.unique_id == f"global_{CLIENT_ID}"
+                for item in registry.entities.values()
+            )
+            == 1
+        )
 
         # A MAC first discovered by the second observer also gets exactly one
         # source tracker for that observer and one global tracker.
