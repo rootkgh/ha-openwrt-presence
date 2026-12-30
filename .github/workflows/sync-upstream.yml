@@ -24,7 +24,7 @@ jobs:
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Merge upstream main into review branch
+      - name: Prepare upstream review branch
         shell: bash
         run: |
           set -euo pipefail
@@ -32,8 +32,15 @@ jobs:
           git fetch upstream main
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git switch --create sync/upstream-main
-          git merge --no-edit upstream/main
+
+          # Recreate the review branch from the current fork main on every run.
+          # This makes scheduled runs repeatable and avoids "branch already exists".
+          git switch --force-create sync/upstream-main origin/main
+          if git merge-base --is-ancestor upstream/main HEAD; then
+            echo "Fork main already contains upstream main."
+          else
+            git merge --no-edit upstream/main
+          fi
           git push --force origin sync/upstream-main
 
       - name: Open or update review pull request when upstream has new commits
@@ -44,7 +51,7 @@ jobs:
           set -euo pipefail
           ahead="$(git rev-list --count origin/main..HEAD)"
           if [ "$ahead" -eq 0 ]; then
-            echo "Fork main already contains upstream main; no review PR is needed."
+            echo "No upstream-only commits; no review PR is needed."
             exit 0
           fi
 
