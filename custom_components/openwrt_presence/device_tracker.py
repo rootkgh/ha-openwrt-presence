@@ -122,7 +122,11 @@ class OpenWrtClientTracker(ScannerEntity):
         self._client_id = client_id
         self._mac = client_id.removeprefix("mac:").upper()
         self._attr_mac_address = self._mac
-        self._attr_device_info = DeviceInfo(
+
+    @property  # type: ignore[misc]
+    def device_info(self) -> DeviceInfo:
+        """Attach the observer tracker to the MAC-address device."""
+        return DeviceInfo(
             connections={(CONNECTION_NETWORK_MAC, self._mac)},
             name=f"Client {self._mac}",
         )
@@ -177,7 +181,11 @@ class OpenWrtGlobalClientTracker(ScannerEntity):
         self._client_id = client_id
         self._mac = client_id.removeprefix("mac:").upper()
         self._attr_mac_address = self._mac
-        self._attr_device_info = DeviceInfo(
+
+    @property  # type: ignore[misc]
+    def device_info(self) -> DeviceInfo:
+        """Attach the global tracker to the same MAC-address device."""
+        return DeviceInfo(
             connections={(CONNECTION_NETWORK_MAC, self._mac)},
             name=f"Client {self._mac}",
         )
