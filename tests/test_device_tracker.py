@@ -109,15 +109,15 @@ async def test_authoritative_snapshot_omission_means_away(hass) -> None:
     assert state.state == STATE_NOT_HOME
 
 
-async def test_disabled_by_default(hass) -> None:
-    """New client trackers require explicit user opt-in."""
+async def test_enabled_by_default(hass) -> None:
+    """New source trackers are enabled by default."""
     entry = MockConfigEntry(domain=DOMAIN, unique_id=AGENT_ID)
     entry.add_to_hass(hass)
     store = ObserverStore()
     store.apply_snapshot(parse_snapshot(snapshot()), available=True)
     tracker = OpenWrtClientTracker(entry, store, CLIENT_ID)
 
-    assert not tracker.entity_registry_enabled_default
+    assert tracker.entity_registry_enabled_default
 
 
 async def test_config_entry_creates_push_tracker_and_unloads(hass) -> None:
