@@ -1,0 +1,48 @@
+name: Sync upstream main and update develop
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: upstream-main-develop-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Sync upstream main, then merge it into develop
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git remote add upstream https://github.com/theoabw/ha-openwrt-presence.git
+          git fetch upstream main
+          git fetch origin main develop
+
+          # Keep fork main aligned with upstream history while retaining this
+          # workflow file as the fork's automation-only exception.
+          git switch main
+          git merge --no-edit upstream/main
+          git push origin main
+
+          # Bring upstream changes into personal development without replacing
+          # any personal commits. Conflicts stop here for manual resolution.
+          git switch develop
+          git merge --no-edit origin/main
+          git push origin develop
