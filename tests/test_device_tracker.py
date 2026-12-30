@@ -258,14 +258,50 @@ async def test_global_tracker_survives_owner_observer_unload(hass) -> None:
         assert second.state.name == "LOADED"
 
         registry = er.async_get(hass)
+        first_source = next(
+            item
+            for item in registry.entities.values()
+            if item.unique_id == f"{first_agent_id}_{CLIENT_ID}"
+        )
+        second_source = next(
+            item
+            for item in registry.entities.values()
+            if item.unique_id == f"{second_agent_id}_{CLIENT_ID}"
+        )
         global_registry_entry = next(
             item
             for item in registry.entities.values()
             if item.unique_id == f"global_{CLIENT_ID}"
         )
         global_entity_id = global_registry_entry.entity_id
+        assert hass.states.get(first_source.entity_id).state == STATE_HOME
+        assert hass.states.get(second_source.entity_id).state == STATE_HOME
         assert hass.states.get(global_entity_id).state == STATE_HOME
         assert global_registry_entry.config_entry_id == first.entry_id
+        assert sum(
+            item.unique_id == f"global_{CLIENT_ID}"
+            for item in registry.entities.values()
+        ) == 1
+
+        # A MAC first discovered by the second observer also gets exactly one
+        # source tracker for that observer and one global tracker.
+        second_client_id = "mac:02:00:00:00:00:02"
+        second.runtime_data.store.update_client(
+            parse_client(client("present", second_client_id)), 5
+        )
+        await hass.async_block_till_done()
+        second_only_source = next(
+            item
+            for item in registry.entities.values()
+            if item.unique_id == f"{second_agent_id}_{second_client_id}"
+        )
+        second_only_global = next(
+            item
+            for item in registry.entities.values()
+            if item.unique_id == f"global_{second_client_id}"
+        )
+        assert hass.states.get(second_only_source.entity_id).state == STATE_HOME
+        assert hass.states.get(second_only_global.entity_id).state == STATE_HOME
 
         assert await hass.config_entries.async_unload(first.entry_id)
         await hass.async_block_till_done()
