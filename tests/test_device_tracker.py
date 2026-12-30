@@ -278,4 +278,3 @@ async def test_global_tracker_survives_owner_observer_unload(hass) -> None:
         assert hass.states.get(global_entity_id).state == STATE_NOT_HOME
 
         assert await hass.config_entries.async_unload(second.entry_id)
-
