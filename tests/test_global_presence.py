@@ -135,3 +135,29 @@ def test_second_observer_registration_refreshes_existing_global_tracker(hass) ->
 
     assert coordinator.state(CLIENT_ID) == "not_home"
     assert notifications == [True]
+
+
+
+def test_new_duplicate_mac_subscribes_to_the_discovering_observer(hass) -> None:
+    """A second observer's later discovery must notify the global entity."""
+    first = make_entry(hass, "a" * 32)
+    second = make_entry(hass, "b" * 32)
+    store_a = ObserverStore()
+    store_b = ObserverStore()
+    store_a.apply_snapshot(parse_snapshot(snapshot("absent")), available=True)
+    store_b.apply_snapshot(parse_snapshot(snapshot(clients=[])), available=True)
+    coordinator = GlobalPresenceCoordinator(hass)
+    coordinator.register(first.entry_id, store_a, lambda _: None)
+    coordinator.register(second.entry_id, store_b, lambda _: None)
+
+    notifications: list[bool] = []
+    coordinator.subscribe_client(CLIENT_ID, lambda: notifications.append(True))
+
+    store_b.update_client(parse_client(client("present")), 5)
+    assert coordinator.state(CLIENT_ID) == "home"
+    discovery_notifications = len(notifications)
+
+    store_b.update_client(parse_client(client("absent")), 6)
+
+    assert coordinator.state(CLIENT_ID) == "not_home"
+    assert len(notifications) > discovery_notifications
