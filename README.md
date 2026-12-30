@@ -76,9 +76,10 @@ flowchart LR
 
 The router-side
 [`openwrt-presence-agent`](https://github.com/theoabw/openwrt-presence-agent)
-normalizes client state behind a bounded, read-only API. This integration maps
-that state literally and adds no departure delay, polling coordinator, or
-cross-observer presence policy.
+normalizes client state behind a bounded, read-only API. This integration preserves each observer's state literally in its
+source-specific tracker. Its additional Global Presence tracker combines those
+independent observations across configured observers without adding a departure
+delay or polling interval.
 
 ## What can you build with it?
 
