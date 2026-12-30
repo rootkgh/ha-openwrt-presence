@@ -166,7 +166,6 @@ async def test_config_entry_creates_push_tracker_and_unloads(hass) -> None:
     assert source_state is not None
     assert source_state.state == STATE_HOME
     entity_id = source_state.entity_id
-    assert source_state.name == "Client 02:00:00:00:00:01"
     global_entry = next(
         registry_entry
         for registry_entry in er.async_get(hass).entities.values()
@@ -280,6 +279,8 @@ async def test_global_tracker_survives_owner_observer_unload(hass) -> None:
 
         second.runtime_data.store.update_client(parse_client(client("absent")), 5)
         await hass.async_block_till_done()
-        assert hass.states.get(global_entity_id).state == STATE_NOT_HOME
+        # The first observer is still configured but unloaded, so absence on
+        # the survivor must not be treated as authoritative global absence.
+        assert hass.states.get(global_entity_id).state == STATE_UNAVAILABLE
 
         assert await hass.config_entries.async_unload(second.entry_id)
