@@ -82,7 +82,6 @@ def test_unknown_is_preserved_unless_another_observer_sees_home(hass) -> None:
     assert coordinator.state(CLIENT_ID) == "home"
 
 
-
 def test_unknown_takes_priority_over_an_unavailable_observer(hass) -> None:
     """An explicit unknown observation outranks missing data from another AP."""
     first = make_entry(hass, "a" * 32)
