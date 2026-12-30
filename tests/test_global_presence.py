@@ -120,8 +120,18 @@ def test_owner_handoff_keeps_global_client_known(hass) -> None:
         f"global_{CLIENT_ID}",
         config_entry=first,
     )
+    notifications: list[bool] = []
+    coordinator.subscribe_client(CLIENT_ID, lambda: notifications.append(True))
 
     coordinator.unregister(first.entry_id)
+
+    handoff_notifications = len(notifications)
+    store_a.update_client(parse_client(client("absent")), 6)
+    assert len(notifications) == handoff_notifications
+
+    store_b.update_client(parse_client(client("present")), 7)
+    assert len(notifications) > handoff_notifications
+    assert coordinator.state(CLIENT_ID) == "home"
 
     assert coordinator._owner == second.entry_id
     assert additions_b
