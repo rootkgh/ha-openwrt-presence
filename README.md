@@ -103,6 +103,11 @@ commit; see the [compatibility table](docs/protocol-compatibility.md).
   integration-side debounce;
 - recovers stream integrity from a new authoritative snapshot;
 - creates stable, source-specific client trackers that are disabled by default;
+- creates one **Global Presence** tracker per MAC address across all configured
+  OpenWrt observer entries, while retaining every source-specific tracker;
+- keeps a client globally present when any available observer reports it present,
+  reports `not_home` only when every configured observer is available and reports
+  absence, and avoids treating an unavailable observer as evidence of departure;
   and
 - supports reauthentication, reconfiguration, options, and clean unload.
 
@@ -143,9 +148,33 @@ entity-registry entry, but new trackers are disabled by default:
 2. Filter by the **OpenWrt Presence** integration.
 3. Select the client trackers you want and enable them.
 
-Home Assistant identifies these entities by both the stable observer ID and
+Home Assistant identifies source entities by both the stable observer ID and
 client ID. Two observers reporting the same MAC address therefore retain
 separate source tracker entities.
+
+### Global Presence across multiple routers
+
+When two or more OpenWrt Presence entries are configured, the integration also
+creates one **Global Presence** tracker for each discovered MAC address. This
+is an additional entity in the same integration; it does not replace, merge, or
+remove the individual router trackers.
+
+- Each router's source tracker continues to report only that router's
+  observation.
+- The Global Presence tracker reports `home` if any available configured
+  observer reports the client as present.
+- It reports `not_home` only when every configured observer is loaded,
+  available, and reports the client as absent.
+- It reports `unknown` when no observer reports presence and an available
+  observer explicitly reports an unknown state.
+- It reports `unavailable` when no observer reports presence and at least one
+  configured observer is unavailable or not loaded. This prevents a disconnected
+  router from creating a false departure.
+
+The Global Presence entity is enabled by default. Source-specific trackers keep
+their existing enablement choices. Global entities use the same MAC-address
+device in Home Assistant and remain a single entity when the observer that
+initially created them is unloaded while another configured observer remains.
 
 Home Assistant 2026.7 supports associating a connection tracker with a zone in
 the entity's settings. The default associated zone is Home.
