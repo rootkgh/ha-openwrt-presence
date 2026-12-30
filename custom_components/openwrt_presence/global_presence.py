@@ -43,7 +43,7 @@ class GlobalPresenceCoordinator:
 
         @callback
         def client_discovered(client_id: str) -> None:
-            self._async_client_discovered(client_id)
+            self._async_client_discovered(entry_id, client_id)
 
         unsubscribers = [
             store.subscribe_new_clients(client_discovered),
@@ -153,14 +153,10 @@ class GlobalPresenceCoordinator:
         )
 
     @callback
-    def _async_client_discovered(self, client_id: str) -> None:
-        """Add newly discovered MACs through the current owner platform."""
-        store = next(
-            (store for store in self.stores.values() if client_id in store.clients),
-            None,
-        )
+    def _async_client_discovered(self, entry_id: str, client_id: str) -> None:
+        """Add a newly discovered MAC and subscribe to its exact observer."""
+        store = self.stores.get(entry_id)
         if store is not None:
-            entry_id = next(key for key, value in self.stores.items() if value is store)
 
             @callback
             def client_changed(client_id: str = client_id) -> None:
