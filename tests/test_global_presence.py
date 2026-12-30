@@ -82,6 +82,24 @@ def test_unknown_is_preserved_unless_another_observer_sees_home(hass) -> None:
     assert coordinator.state(CLIENT_ID) == "home"
 
 
+
+def test_unknown_takes_priority_over_an_unavailable_observer(hass) -> None:
+    """An explicit unknown observation outranks missing data from another AP."""
+    first = make_entry(hass, "a" * 32)
+    second = make_entry(hass, "b" * 32)
+    store_a = ObserverStore()
+    store_b = ObserverStore()
+    store_a.apply_snapshot(parse_snapshot(snapshot("unknown")), available=True)
+    store_b.apply_snapshot(parse_snapshot(snapshot("absent")), available=False)
+    coordinator = GlobalPresenceCoordinator(hass)
+    coordinator.register(first.entry_id, store_a, lambda _: None)
+    coordinator.register(second.entry_id, store_b, lambda _: None)
+
+    assert coordinator.state(CLIENT_ID) == "unknown"
+
+    store_a.update_client(parse_client(client("present")), 5)
+    assert coordinator.state(CLIENT_ID) == "home"
+
 def test_owner_handoff_keeps_global_client_known(hass) -> None:
     """Removing the first observer elects a survivor without losing MAC identity."""
     first = make_entry(hass, "a" * 32)
