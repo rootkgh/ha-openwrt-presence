@@ -153,8 +153,8 @@ class OpenWrtClientTracker(ScannerEntity):
 
     @property
     def entity_registry_enabled_default(self) -> bool:
-        """Disable new trackers unless explicitly opted in."""
-        return bool(self._entry.options.get(CONF_ENABLE_NEW_TRACKERS, False))
+        """Enable observer-specific trackers by default."""
+        return bool(self._entry.options.get(CONF_ENABLE_NEW_TRACKERS, True))
 
     async def async_added_to_hass(self) -> None:
         """Subscribe only while the entity is enabled and loaded."""
