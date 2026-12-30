@@ -41,8 +41,10 @@ jobs:
           git merge --no-edit upstream/main
           git push origin main
 
-          # Bring upstream changes into personal development without replacing
-          # any personal commits. Conflicts stop here for manual resolution.
+          # Fetch the just-updated main, then merge it into develop. Personal
+          # commits remain in place; any conflict stops the job before develop
+          # is pushed, leaving it safe for manual resolution.
+          git fetch origin main
           git switch develop
           git merge --no-edit origin/main
           git push origin develop
