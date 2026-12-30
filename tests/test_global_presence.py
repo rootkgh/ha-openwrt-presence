@@ -100,6 +100,7 @@ def test_unknown_takes_priority_over_an_unavailable_observer(hass) -> None:
     store_a.update_client(parse_client(client("present")), 5)
     assert coordinator.state(CLIENT_ID) == "home"
 
+
 def test_owner_handoff_keeps_global_client_known(hass) -> None:
     """Removing the first observer elects a survivor without losing MAC identity."""
     first = make_entry(hass, "a" * 32)
