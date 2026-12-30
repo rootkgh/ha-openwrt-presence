@@ -1,70 +1,48 @@
-name: Review upstream updates
+name: Sync upstream main and update develop
 
 on:
   workflow_dispatch:
   schedule:
-    - cron: "17 3 * * 1"
+    - cron: "17 3 * * *"
 
 permissions:
   contents: write
-  pull-requests: write
 
 concurrency:
-  group: upstream-sync
+  group: upstream-main-develop-sync
   cancel-in-progress: false
 
 jobs:
-  prepare-upstream-pr:
+  sync:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out fork main
+      - name: Check out repository
         uses: actions/checkout@v4
         with:
           ref: main
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Prepare upstream review branch
+      - name: Sync upstream main, then merge it into develop
         shell: bash
         run: |
           set -euo pipefail
-          git remote add upstream https://github.com/theoabw/ha-openwrt-presence.git
-          git fetch upstream main
+
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          # Recreate the review branch from the current fork main on every run.
-          # This makes scheduled runs repeatable and avoids "branch already exists".
-          git switch --force-create sync/upstream-main origin/main
-          if git merge-base --is-ancestor upstream/main HEAD; then
-            echo "Fork main already contains upstream main."
-          else
-            git merge --no-edit upstream/main
-          fi
-          git push --force origin sync/upstream-main
+          git remote add upstream https://github.com/theoabw/ha-openwrt-presence.git
+          git fetch upstream main
+          git fetch origin main develop
 
-      - name: Open or update review pull request when upstream has new commits
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          ahead="$(git rev-list --count origin/main..HEAD)"
-          if [ "$ahead" -eq 0 ]; then
-            echo "No upstream-only commits; no review PR is needed."
-            exit 0
-          fi
+          # Keep fork main aligned with upstream history while retaining this
+          # workflow file as the fork's automation-only exception.
+          git switch main
+          git merge --no-edit upstream/main
+          git push origin main
 
-          existing_pr="$(gh pr list --base main --head sync/upstream-main --state open --json number --jq '.[0].number // empty')"
-          body="## Upstream synchronization review
-
-          This PR merges `theoabw/ha-openwrt-presence:main` into this fork's `main`.
-
-          - Review the diff and resolve any behavioral or compatibility conflicts.
-          - Run the integration tests and CI checks.
-          - Merge only after review. This workflow never updates `main` directly."
-          if [ -n "$existing_pr" ]; then
-            gh pr edit "$existing_pr" --title "Sync upstream main" --body "$body"
-          else
-            gh pr create --base main --head sync/upstream-main --title "Sync upstream main" --body "$body"
-          fi
+          # Bring upstream changes into personal development without replacing
+          # any personal commits. Conflicts stop here for manual resolution.
+          git switch develop
+          git merge --no-edit origin/main
+          git push origin develop
