@@ -44,7 +44,7 @@ cloud service, companion phone app, or additional BLE hardware.
   never a fabricated departure.
 - **Source-specific:** multiple observers can report the same client without
   silently merging their evidence.
-- **Recorder-conscious:** new trackers are disabled until explicitly enabled.
+- **Configurable:** newly discovered source trackers are enabled by default and can be disabled through the integration options.
 
 ### How it compares
 
@@ -102,7 +102,7 @@ commit; see the [compatibility table](docs/protocol-compatibility.md).
 - applies valid presence-changing events immediately without polling or
   integration-side debounce;
 - recovers stream integrity from a new authoritative snapshot;
-- creates stable, source-specific client trackers that are disabled by default;
+- creates stable, source-specific client trackers, enabled by default unless changed in the integration options;
 - creates one **Global Presence** tracker per MAC address across all configured
   OpenWrt observer entries, while retaining every source-specific tracker;
 - keeps a client globally present when any available observer reports it present,
@@ -142,7 +142,9 @@ Do not put a scheme, path, or credentials in the host field.
 ## Enable the devices you want to track
 
 Every client found in the authoritative observer snapshot receives a stable
-entity-registry entry, but new trackers are disabled by default:
+entity-registry entry. Newly discovered source trackers are enabled by default;
+use the integration option **Enable newly observed trackers by default** to
+change that default for future discoveries:
 
 1. Open **Settings → Devices & services → Entities**.
 2. Filter by the **OpenWrt Presence** integration.
@@ -228,10 +230,12 @@ State is intentionally literal and immediate:
 | `unknown` | `unknown` |
 | Observer connection or stream integrity lost | `unavailable` |
 
-There is no departure delay, polling interval, integration debounce, or
-multi-observer aggregation. A valid presence-changing WebSocket event updates
-the affected entity directly. Use a Home Assistant automation trigger with
-`for:` if a particular action needs confirmation time.
+Source-specific trackers map each observer's state literally and immediately.
+Global Presence applies the multi-observer rules described above. Neither path
+adds a departure delay, polling interval, or integration debounce. A valid
+presence-changing WebSocket event updates the affected entity directly. Use a
+Home Assistant automation trigger with `for:` if a particular action needs
+confirmation time.
 
 After a reconnect, sequence gap, epoch change, malformed state event, or unknown
 state-changing event, trackers remain unavailable until the integration accepts
