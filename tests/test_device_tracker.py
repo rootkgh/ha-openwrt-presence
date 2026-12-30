@@ -157,7 +157,12 @@ async def test_config_entry_creates_push_tracker_and_unloads(hass) -> None:
 
     states = hass.states.async_all("device_tracker")
     assert len(states) == 2
-    source_state = hass.states.get("device_tracker.client_02_00_00_00_00_01")
+    source_registry_entry = next(
+        registry_entry
+        for registry_entry in er.async_get(hass).entities.values()
+        if registry_entry.unique_id == f"{AGENT_ID}_{CLIENT_ID}"
+    )
+    source_state = hass.states.get(source_registry_entry.entity_id)
     assert source_state is not None
     assert source_state.state == STATE_HOME
     entity_id = source_state.entity_id
@@ -250,8 +255,8 @@ async def test_global_tracker_survives_owner_observer_unload(hass) -> None:
     ):
         assert await hass.config_entries.async_setup(first.entry_id)
         await hass.async_block_till_done()
-        assert await hass.config_entries.async_setup(second.entry_id)
-        await hass.async_block_till_done()
+        # Loading the integration sets up all existing entries in its domain.
+        assert second.state.name == "LOADED"
 
         registry = er.async_get(hass)
         global_registry_entry = next(
