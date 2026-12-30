@@ -111,3 +111,27 @@ def test_owner_handoff_keeps_global_client_known(hass) -> None:
     assert (
         registry.async_get(registry_entry.entity_id).config_entry_id == second.entry_id
     )
+
+
+def test_second_observer_registration_refreshes_existing_global_tracker(hass) -> None:
+    """Registering the final observer refreshes already-created global entities."""
+    first = make_entry(hass, "a" * 32)
+    second = make_entry(hass, "b" * 32)
+    store_a = ObserverStore()
+    store_b = ObserverStore()
+    store_a.apply_snapshot(parse_snapshot(snapshot("absent")), available=True)
+    store_b.apply_snapshot(parse_snapshot(snapshot("absent")), available=True)
+    coordinator = GlobalPresenceCoordinator(hass)
+    coordinator.register(first.entry_id, store_a, lambda _: None)
+
+    notifications: list[bool] = []
+    coordinator.subscribe_client(CLIENT_ID, lambda: notifications.append(True))
+
+    # The second entry is configured but not yet registered, so the existing
+    # global entity must not claim authoritative absence.
+    assert coordinator.state(CLIENT_ID) == "unavailable"
+
+    coordinator.register(second.entry_id, store_b, lambda _: None)
+
+    assert coordinator.state(CLIENT_ID) == "not_home"
+    assert notifications == [True]
