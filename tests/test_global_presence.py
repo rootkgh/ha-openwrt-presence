@@ -137,7 +137,6 @@ def test_second_observer_registration_refreshes_existing_global_tracker(hass) ->
     assert notifications == [True]
 
 
-
 def test_new_duplicate_mac_subscribes_to_the_discovering_observer(hass) -> None:
     """A second observer's later discovery must notify the global entity."""
     first = make_entry(hass, "a" * 32)
