@@ -63,6 +63,9 @@ class GlobalPresenceCoordinator:
         else:
             self.add_callbacks[self._owner](set(store.clients))
 
+        # Notify existing global trackers after every observer registration.
+        self._async_observer_changed()
+
     @callback
     def unregister(self, entry_id: str) -> None:
         """Remove one observer and hand global entity ownership to a survivor."""
