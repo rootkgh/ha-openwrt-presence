@@ -82,6 +82,24 @@ def test_unknown_is_preserved_unless_another_observer_sees_home(hass) -> None:
     assert coordinator.state(CLIENT_ID) == "home"
 
 
+def test_unknown_takes_priority_over_an_unavailable_observer(hass) -> None:
+    """An explicit unknown observation outranks missing data from another AP."""
+    first = make_entry(hass, "a" * 32)
+    second = make_entry(hass, "b" * 32)
+    store_a = ObserverStore()
+    store_b = ObserverStore()
+    store_a.apply_snapshot(parse_snapshot(snapshot("unknown")), available=True)
+    store_b.apply_snapshot(parse_snapshot(snapshot("absent")), available=False)
+    coordinator = GlobalPresenceCoordinator(hass)
+    coordinator.register(first.entry_id, store_a, lambda _: None)
+    coordinator.register(second.entry_id, store_b, lambda _: None)
+
+    assert coordinator.state(CLIENT_ID) == "unknown"
+
+    store_a.update_client(parse_client(client("present")), 5)
+    assert coordinator.state(CLIENT_ID) == "home"
+
+
 def test_owner_handoff_keeps_global_client_known(hass) -> None:
     """Removing the first observer elects a survivor without losing MAC identity."""
     first = make_entry(hass, "a" * 32)
@@ -102,8 +120,18 @@ def test_owner_handoff_keeps_global_client_known(hass) -> None:
         f"global_{CLIENT_ID}",
         config_entry=first,
     )
+    notifications: list[bool] = []
+    coordinator.subscribe_client(CLIENT_ID, lambda: notifications.append(True))
 
     coordinator.unregister(first.entry_id)
+
+    handoff_notifications = len(notifications)
+    store_a.update_client(parse_client(client("absent")), 6)
+    assert len(notifications) == handoff_notifications
+
+    store_b.update_client(parse_client(client("present")), 7)
+    assert len(notifications) > handoff_notifications
+    assert coordinator.state(CLIENT_ID) == "home"
 
     assert coordinator._owner == second.entry_id
     assert additions_b
@@ -160,3 +188,69 @@ def test_new_duplicate_mac_subscribes_to_the_discovering_observer(hass) -> None:
 
     assert coordinator.state(CLIENT_ID) == "not_home"
     assert len(notifications) > discovery_notifications
+
+
+def test_two_observer_reconnect_restores_authoritative_away_state(hass) -> None:
+    """A reconnect only restores away after every configured observer is ready."""
+    first = make_entry(hass, "a" * 32)
+    second = make_entry(hass, "b" * 32)
+    store_a = ObserverStore()
+    store_b = ObserverStore()
+    store_a.apply_snapshot(parse_snapshot(snapshot("absent")), available=True)
+    store_b.apply_snapshot(parse_snapshot(snapshot("present")), available=True)
+    coordinator = GlobalPresenceCoordinator(hass)
+    coordinator.register(first.entry_id, store_a, lambda _: None)
+    coordinator.register(second.entry_id, store_b, lambda _: None)
+
+    assert coordinator.state(CLIENT_ID) == "home"
+
+    store_a.set_available(False)
+    store_b.set_available(False)
+    assert coordinator.state(CLIENT_ID) == "unavailable"
+
+    store_a.apply_snapshot(parse_snapshot(snapshot("absent")), available=True)
+    assert coordinator.state(CLIENT_ID) == "unavailable"
+
+    store_b.apply_snapshot(parse_snapshot(snapshot("absent")), available=True)
+    assert coordinator.state(CLIENT_ID) == "not_home"
+
+
+def test_global_entity_identity_survives_client_eviction_and_rediscovery(hass) -> None:
+    """A MAC removed from snapshots keeps its registry identity when rediscovered."""
+    entry = make_entry(hass, "a" * 32)
+    first_store = ObserverStore()
+    first_store.apply_snapshot(parse_snapshot(snapshot("present")), available=True)
+    additions: list[set[str]] = []
+    coordinator = GlobalPresenceCoordinator(hass)
+    coordinator.register(entry.entry_id, first_store, additions.append)
+
+    registry = er.async_get(hass)
+    global_entry = registry.async_get_or_create(
+        "device_tracker",
+        DOMAIN,
+        f"global_{CLIENT_ID}",
+        config_entry=entry,
+    )
+    entity_id = global_entry.entity_id
+
+    first_store.remove_client(CLIENT_ID, 5)
+    assert coordinator.state(CLIENT_ID) == "not_home"
+    first_store.apply_snapshot(parse_snapshot(snapshot(clients=[])), available=True)
+    coordinator.unregister(entry.entry_id)
+
+    # A fresh observer snapshot can omit the MAC, but the registry remains the
+    # source of truth for the stable global entity identity.
+    restarted_store = ObserverStore()
+    restarted_store.apply_snapshot(parse_snapshot(snapshot(clients=[])), available=True)
+    restarted_additions: list[set[str]] = []
+    coordinator.register(entry.entry_id, restarted_store, restarted_additions.append)
+
+    assert CLIENT_ID in restarted_additions[0]
+    assert coordinator.state(CLIENT_ID) == "not_home"
+    restored_entry = registry.async_get(entity_id)
+    assert restored_entry is not None
+    assert restored_entry.unique_id == f"global_{CLIENT_ID}"
+    assert restored_entry.entity_id == entity_id
+
+    restarted_store.update_client(parse_client(client("present")), 6)
+    assert coordinator.state(CLIENT_ID) == "home"
