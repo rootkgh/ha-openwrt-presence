@@ -114,20 +114,12 @@ commit; see the [compatibility table](docs/protocol-compatibility.md).
 
 ## Installation
 
-Install it from HACS:
-
-1. In HACS, search for **OpenWrt Presence** and download the latest release.
-2. Restart Home Assistant.
-3. Add the integration under **Settings → Devices & services**.
-
-The integration is in the HACS default store, so there is no custom repository
-to add. If it does not appear, refresh the repository information in HACS. You
-can also add `https://github.com/theoabw/ha-openwrt-presence` as a custom
-repository with category **Integration**.
-
-For manual installation, copy `custom_components/openwrt_presence` into
-`/config/custom_components/openwrt_presence`, restart Home Assistant, and add
-**OpenWrt Presence** under **Settings → Devices & services**.
+See the [installation guide](docs/installation.md) for the HACS
+custom-repository setup, manual installation, release ZIP contents, and
+upgrade/rollback guidance. This personal fork is not automatically listed in
+the HACS default store; add
+`https://github.com/rootkgh/ha-openwrt-presence` as an **Integration** custom
+repository.
 
 The observer must be reachable from Home Assistant. Its default API port is
 `8787`. Retrieve its bearer token on the router without pasting it into logs or
