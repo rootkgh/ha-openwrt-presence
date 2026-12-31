@@ -171,6 +171,6 @@ def build_migration_inventory(
 async def async_build_migration_inventory(hass: HomeAssistant) -> dict[str, Any]:
     """Read current config, device, and entity registries without changing them."""
     entries = hass.config_entries.async_entries(DOMAIN)
-    devices = list(dr.async_get(hass).devices.values())
+    devices = list(dr.async_get(hass).devices)
     entities = list(er.async_get(hass).entities.values())
     return build_migration_inventory(entries, devices, entities)
