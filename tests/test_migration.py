@@ -278,12 +278,8 @@ def test_inventory_reports_conflicting_client_device_metadata():
     second.model = "Model B"
     second.labels = {"mobile"}
 
-    first_entity = _entity(
-        "device_tracker.ap1_phone", "entry-a", "device-ap1"
-    )
-    second_entity = _entity(
-        "device_tracker.ap2_phone", "entry-b", "device-ap2"
-    )
+    first_entity = _entity("device_tracker.ap1_phone", "entry-a", "device-ap1")
+    second_entity = _entity("device_tracker.ap2_phone", "entry-b", "device-ap2")
     second_entity.unique_id = "entry-b_mac:02:00:00:00:00:01"
 
     report = build_migration_inventory(
@@ -406,9 +402,7 @@ def test_preflight_requires_reviewed_current_snapshot_and_lists_safeguards():
         [_entity("device_tracker.phone", "entry-a", "device-a")],
     )
 
-    preflight = build_migration_preflight(
-        inventory, inventory["snapshot_fingerprint"]
-    )
+    preflight = build_migration_preflight(inventory, inventory["snapshot_fingerprint"])
 
     assert preflight["schema_version"] == 1
     assert preflight["mode"] == "preflight_only"
@@ -553,4 +547,3 @@ def test_inventory_detects_conflicting_device_names():
 
     assert "name" in report["clients"][0]["conflicting_device_metadata_fields"]
     assert report["merge_plan"][0]["status"] == "blocked"
-
