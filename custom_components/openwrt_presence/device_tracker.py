@@ -21,8 +21,7 @@ def _observer_display_name(observer: object) -> str:
     """Return a concise AP label instead of a raw Zeroconf service FQDN."""
     title = observer.subentry.title.strip()
     suffix = "._openwrt-presence-agent._tcp.local."
-    if title.endswith(suffix):
-        title = title[: -len(suffix)]
+    title = title.removesuffix(suffix)
     prefix = "openwrt-presence-agent-"
     if title.startswith(prefix):
         return f"AP {title[len(prefix):]}"
