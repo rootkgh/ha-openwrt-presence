@@ -44,6 +44,7 @@ from .const import (
 from .models import ProtocolError, UnsupportedObserverError
 
 CONF_ENABLE_NEW_TRACKERS = "enable_new_trackers"
+CONF_OBSERVER_NAME = "observer_name"
 CONF_PARENT_ENTRY_UNIQUE_ID = "openwrt_presence_parent"
 SUBENTRY_TYPE_OBSERVER = "observer"
 
@@ -51,6 +52,10 @@ SUBENTRY_TYPE_OBSERVER = "observer"
 def _schema(defaults: dict[str, Any]) -> vol.Schema:
     return vol.Schema(
         {
+            vol.Optional(
+                CONF_OBSERVER_NAME,
+                default=defaults.get(CONF_OBSERVER_NAME, ""),
+            ): TextSelector(),
             vol.Required(
                 CONF_HOST, default=defaults.get(CONF_HOST, "")
             ): TextSelector(),
@@ -163,6 +168,7 @@ class OpenWrtPresenceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             CONF_USE_SSL: discovery_info.properties.get("tls") == "true",
             CONF_VERIFY_SSL: True,
             CONF_AGENT_ID: agent_id,
+            CONF_OBSERVER_NAME: discovery_info.name,
         }
         self.context["title_placeholders"] = {"name": discovery_info.name}
         return await self.async_step_confirm()
@@ -238,7 +244,8 @@ class OpenWrtPresenceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     subentries=[
                         {
                             "subentry_type": SUBENTRY_TYPE_OBSERVER,
-                            "title": f"Observer {agent_id[:8]}",
+                            "title": user_input.get(CONF_OBSERVER_NAME)
+                            or f"Observer {agent_id[:8]}",
                             "data": data,
                             "unique_id": agent_id,
                         }
@@ -313,7 +320,8 @@ class OpenWrtPresenceObserverSubentryFlow(config_entries.ConfigSubentryFlow):
                 ):
                     return self.async_abort(reason="already_configured")
                 return self.async_create_entry(
-                    title=f"Observer {agent_id[:8]}",
+                    title=user_input.get(CONF_OBSERVER_NAME)
+                    or f"Observer {agent_id[:8]}",
                     data=data,
                     unique_id=agent_id,
                 )
