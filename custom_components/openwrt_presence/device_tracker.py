@@ -20,8 +20,7 @@ PARALLEL_UPDATES = 0
 
 def _observer_display_name(observer: ObserverRuntimeData) -> str:
     """Return a concise AP label instead of a raw Zeroconf service FQDN."""
-    subentry = getattr(observer, "subentry", observer)
-    title = subentry.title.strip()
+    title = observer.subentry.title.strip()
     suffix = "._openwrt-presence-agent._tcp.local."
     title = title.removesuffix(suffix)
     prefix = "openwrt-presence-agent-"
