@@ -1,4 +1,4 @@
-"""Per-observer and globally aggregated client presence trackers."""
+""""Per-observer and globally aggregated client presence trackers."""
 
 from __future__ import annotations
 
@@ -82,7 +82,9 @@ class OpenWrtClientTracker(BaseScannerEntity):
         self._attr_mac_address = self._mac
 
         if subentry_id is None:
-            self._attr_name = "Global Presence"
+            # Include the MAC in the entity name so global trackers remain
+            # distinguishable in Home Assistant's entity-wide views.
+            self._attr_name = f"Global Presence ({self._mac})"
             self._unique_id = f"global_mac:{self._mac.lower()}"
             self._store = None
         else:
@@ -155,3 +157,4 @@ class OpenWrtClientTracker(BaseScannerEntity):
     def _async_write(self) -> None:
         """Write the updated state immediately."""
         self.async_write_ha_state()
+"
