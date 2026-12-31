@@ -1,5 +1,6 @@
 """Tests for read-only migration inventory."""
 
+from datetime import UTC, datetime
 from enum import Enum
 from types import SimpleNamespace
 
@@ -567,7 +568,16 @@ def test_secure_backup_payload_captures_sensitive_config_and_registry_context():
     entity.area_id = "living-room"
     entity.labels = {"mobile"}
     foreign = _entity("sensor.foreign_context", "another-entry", "device-a", platform="other")
-    area = SimpleNamespace(id="living-room", name="Living room", picture=None, aliases={"lounge"}, floor_id="ground", labels={"family"})
+    area = SimpleNamespace(
+        id="living-room",
+        name="Living room",
+        picture=None,
+        aliases={"lounge"},
+        floor_id="ground",
+        labels={"family"},
+        created_at=datetime(2026, 12, 31, tzinfo=UTC),
+        modified_at=datetime(2026, 12, 31, tzinfo=UTC),
+    )
     label = SimpleNamespace(label_id="family", name="Family", description="Family devices", icon="mdi:account-group", color="blue")
 
     payload = build_secure_migration_backup_payload(
@@ -588,6 +598,7 @@ def test_secure_backup_payload_captures_sensitive_config_and_registry_context():
     assert payload["devices"][0]["name_by_user"] == "Family phone"
     assert [item["entity_id"] for item in payload["entities"]] == ["device_tracker.phone", "sensor.foreign_context"]
     assert payload["areas"][0]["id"] == "living-room"
+    assert payload["areas"][0]["created_at"] == "2026-12-31T00:00:00+00:00"
     assert payload["labels"][0]["label_id"] == "family"
     assert "never-export-this" not in str(build_migration_inventory([entry], [device], [entity, foreign]))
     assert entry.data["token"] == "never-export-this"
