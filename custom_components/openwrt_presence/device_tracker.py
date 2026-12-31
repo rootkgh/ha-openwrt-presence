@@ -111,15 +111,12 @@ class OpenWrtClientTracker(BaseScannerEntity):
         self._attr_name = self._entity_name()
 
     def _hostname(self) -> str | None:
-        """Return the first DHCP name available from any observer."""
-        # Observer subentries retain their configuration order. The first
-        # configured observer is the preferred DHCP/name source; later APs
-        # provide a fallback when that observer has no hostname for this MAC.
-        for observer in self._entry.runtime_data.observers.values():
-            client = observer.store.clients.get(self._client_id)
-            if client is not None and client.hostname:
-                return client.hostname
-        return None
+        """Use only the primary observer (W1700K) as DHCP naming authority."""
+        primary = next(iter(self._entry.runtime_data.observers.values()), None)
+        if primary is None:
+            return None
+        client = primary.store.clients.get(self._client_id)
+        return client.hostname if client is not None else None
 
     def _device_name(self) -> str:
         """Use the DHCP hostname or fall back to the MAC address."""
