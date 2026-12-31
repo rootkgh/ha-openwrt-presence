@@ -142,15 +142,18 @@ it does not write to any registry or alter config entries.
 
 The report contains source entry IDs and observer identities, affected entity
 IDs/unique IDs and ownership, affected device IDs/areas and registry
-associations, and explicit blocked reasons. It deliberately excludes
-credentials and connection data. Duplicate observer identities, missing
-device records, and devices containing entities from another integration
-block the report. A non-blocked report is still marked
-`review_required`, not approved for migration.
+associations, plus client groups keyed by MAC. Client groups show which legacy
+devices and observer entries currently represent the same MAC and whether
+device metadata review is required before consolidation. It deliberately
+excludes credentials and connection data. Duplicate observer identities,
+missing device records, ambiguous device-to-MAC associations, and devices
+containing entities from another integration block the report. A non-blocked
+report is still marked `review_required`, not approved for migration.
 
-This is currently an internal read-only implementation with automated unit
-tests. A user-facing Home Assistant service/UI entry point and live-instance
-validation are still outstanding; do not attempt to run or install it yet.
+The read-only Home Assistant action `openwrt_presence.migration_preview` is
+implemented, with automated tests for response-only registration and
+registry immutability. It has not yet been validated against the user's live
+Home Assistant instance or an isolated running HA installation.
 
 
 ### Running the read-only preview (after a validated test installation)
