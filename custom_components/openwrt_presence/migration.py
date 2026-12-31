@@ -89,12 +89,30 @@ def build_secure_migration_backup_payload(
         for record in related_entities + source_devices
         for label_id in getattr(record, "labels", set())
     }
+    available_area_ids = {getattr(area, "id", None) for area in areas}
+    available_label_ids = {
+        getattr(label, "label_id", getattr(label, "id", None)) for label in labels
+    }
+    missing_device_ids = sorted(
+        {
+            entity.device_id
+            for entity in source_entities
+            if entity.device_id is not None
+        }
+        - source_device_ids
+    )
+    missing_area_ids = sorted(referenced_area_ids - available_area_ids)
+    missing_label_ids = sorted(referenced_label_ids - available_label_ids)
 
     payload = {
         "schema_version": 1,
         "migration_id": migration_id,
         "sensitive": True,
         "credentials_may_be_present": True,
+        "complete": not (missing_device_ids or missing_area_ids or missing_label_ids),
+        "missing_device_ids": missing_device_ids,
+        "missing_area_ids": missing_area_ids,
+        "missing_label_ids": missing_label_ids,
         "persisted": False,
         "read_back_verified": False,
         "mutation_performed": False,
@@ -178,7 +196,17 @@ def build_secure_migration_backup_payload(
         "areas": [
             {
                 field: _backup_json_copy(getattr(area, field, None))
-                for field in ("id", "name", "picture", "aliases", "floor_id", "labels")
+                for field in (
+                    "id",
+                    "name",
+                    "picture",
+                    "aliases",
+                    "floor_id",
+                    "labels",
+                    "icon",
+                    "created_at",
+                    "modified_at",
+                )
             }
             for area in sorted(areas, key=lambda item: getattr(item, "id", ""))
             if getattr(area, "id", None) in referenced_area_ids
