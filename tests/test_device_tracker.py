@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, patch
 
 from homeassistant.config_entries import ConfigSubentry
 from homeassistant.const import STATE_HOME, STATE_NOT_HOME
+from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
@@ -284,11 +285,12 @@ async def test_legacy_entity_id_cleanup_preserves_user_registry_metadata(hass) -
         config_entry=entry,
         suggested_object_id=f"openwrt_presence_{AGENT_ID}_mac_02_00_00_00_00_01",
     )
+    area_id = ar.async_get(hass).async_create("Living room").id
     registry.async_update_entity(
         registry_entry.entity_id,
         name="Family phone",
         icon="mdi:cellphone",
-        area_id="living-room",
+        area_id=area_id,
         disabled_by=er.RegistryEntryDisabler.USER,
     )
 
@@ -299,5 +301,5 @@ async def test_legacy_entity_id_cleanup_preserves_user_registry_metadata(hass) -
     assert migrated.unique_id == f"{AGENT_ID}_mac:02:00:00:00:00:01"
     assert migrated.name == "Family phone"
     assert migrated.icon == "mdi:cellphone"
-    assert migrated.area_id == "living-room"
+    assert migrated.area_id == area_id
     assert migrated.disabled_by == er.RegistryEntryDisabler.USER
