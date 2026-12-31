@@ -89,6 +89,47 @@ def build_migration_inventory(
                 len({item.device_id for item in grouped if item.device_id is not None})
                 > 1
             ),
+            "source_device_metadata": [
+                {
+                    "device_id": device_id,
+                    "name": device_by_id[device_id].name,
+                    "name_by_user": getattr(device_by_id[device_id], "name_by_user", None),
+                    "area_id": device_by_id[device_id].area_id,
+                    "disabled_by": (
+                        device_by_id[device_id].disabled_by.value
+                        if getattr(device_by_id[device_id], "disabled_by", None) is not None
+                        else None
+                    ),
+                    "manufacturer": getattr(device_by_id[device_id], "manufacturer", None),
+                    "model": getattr(device_by_id[device_id], "model", None),
+                    "sw_version": getattr(device_by_id[device_id], "sw_version", None),
+                    "hw_version": getattr(device_by_id[device_id], "hw_version", None),
+                    "labels": sorted(getattr(device_by_id[device_id], "labels", set())),
+                }
+                for device_id in sorted(
+                    {item.device_id for item in grouped if item.device_id is not None}
+                )
+                if device_id in device_by_id
+            ],
+            "conflicting_device_metadata_fields": [
+                field
+                for field in (
+                    "name_by_user",
+                    "area_id",
+                    "disabled_by",
+                    "manufacturer",
+                    "model",
+                    "sw_version",
+                    "hw_version",
+                )
+                if len({
+                    getattr(device_by_id[device_id], field, None)
+                    for device_id in {
+                        item.device_id for item in grouped if item.device_id is not None
+                    }
+                    if device_id in device_by_id
+                } - {None}) > 1
+            ],
             "entity_metadata": [
                 {
                     "entity_id": item.entity_id,
@@ -136,7 +177,6 @@ def build_migration_inventory(
                 "model": getattr(device, "model", None),
                 "sw_version": getattr(device, "sw_version", None),
                 "hw_version": getattr(device, "hw_version", None),
-                "serial_number": getattr(device, "serial_number", None),
                 "labels": sorted(getattr(device, "labels", set())),
                 "config_entry_ids": sorted(device.config_entries),
                 "config_subentry_ids": sorted(
