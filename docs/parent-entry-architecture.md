@@ -131,3 +131,23 @@ current Home Assistant releases.
   branch yet.
 - Full CI is still a release gate. A Hassfest/HACS pass does not substitute
   for the complete test, type-check, lint, and release-consistency suite.
+
+
+## Read-only migration inventory (implemented)
+
+The development branch now includes `migration.py` with
+`async_build_migration_inventory(hass)` and a pure inventory builder. It
+reads the integration's Config Entries, Device Registry, and Entity Registry;
+it does not write to any registry or alter config entries.
+
+The report contains source entry IDs and observer identities, affected entity
+IDs/unique IDs and ownership, affected device IDs/areas and registry
+associations, and explicit blocked reasons. It deliberately excludes
+credentials and connection data. Duplicate observer identities, missing
+device records, and devices containing entities from another integration
+block the report. A non-blocked report is still marked
+`review_required`, not approved for migration.
+
+This is currently an internal read-only implementation with automated unit
+tests. A user-facing Home Assistant service/UI entry point and live-instance
+validation are still outstanding; do not attempt to run or install it yet.
