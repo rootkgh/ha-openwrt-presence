@@ -42,8 +42,8 @@ cloud service, companion phone app, or additional BLE hardware.
   discovered BSS.
 - **Failure-safe:** lost transport or stream integrity becomes `unavailable`,
   never a fabricated departure.
-- **Source-specific:** multiple observers can report the same client without
-  silently merging their evidence.
+- **Source-specific:** each AP keeps its own presence entity, alongside one explicit Global Presence
+  entity for the shared client device.
 - **Recorder-conscious:** new trackers are disabled until explicitly enabled.
 
 ### How it compares
@@ -76,9 +76,9 @@ flowchart LR
 
 The router-side
 [`openwrt-presence-agent`](https://github.com/theoabw/openwrt-presence-agent)
-normalizes client state behind a bounded, read-only API. This integration maps
-that state literally and adds no departure delay, polling coordinator, or
-cross-observer presence policy.
+normalizes client state behind a bounded, read-only API. Each AP's source state
+is mapped literally. A separate Global Presence entity aggregates configured
+AP observations without treating an offline AP as evidence of absence.
 
 ## What can you build with it?
 
@@ -98,11 +98,11 @@ commit; see the [compatibility table](docs/protocol-compatibility.md).
 
 - configures an observer through the Home Assistant UI;
 - authenticates a bounded initial state snapshot;
-- maintains one local WebSocket connection per config entry;
+- maintains one independent local WebSocket connection per AP observer under a single parent config entry;
 - applies valid presence-changing events immediately without polling or
   integration-side debounce;
 - recovers stream integrity from a new authoritative snapshot;
-- creates stable, source-specific client trackers that are disabled by default;
+- creates one shared client device per MAC, one source tracker per AP, and one Global Presence tracker; new trackers are disabled by default;
   and
 - supports reauthentication, reconfiguration, options, and clean unload.
 
@@ -131,8 +131,7 @@ issues:
 ssh root@ROUTER 'cat /etc/openwrt-presence-agent/token'
 ```
 
-Enter the observer host, port, bearer token, and TLS choices in the setup form.
-Do not put a scheme, path, or credentials in the host field.
+Enter an AP name, observer host, port, bearer token, and TLS choices in the setup form. This creates one OpenWrt Presence parent entry and its first AP observer. To add another AP, open that same integration entry and choose **Add observer** under its configuration subentries; do not add a second parent integration. Do not put a scheme, path, or credentials in the host field.
 
 ## Enable the devices you want to track
 
@@ -143,9 +142,7 @@ entity-registry entry, but new trackers are disabled by default:
 2. Filter by the **OpenWrt Presence** integration.
 3. Select the client trackers you want and enable them.
 
-Home Assistant identifies these entities by both the stable observer ID and
-client ID. Two observers reporting the same MAC address therefore retain
-separate source tracker entities.
+Home Assistant creates one **Client {MAC}** device for each MAC address. Under it, each AP has its own **{AP name} Presence** tracker, and there is one **Global Presence** tracker. All client trackers belong to the single parent integration entry.
 
 Home Assistant 2026.7 supports associating a connection tracker with a zone in
 the entity's settings. The default associated zone is Home.
@@ -190,6 +187,8 @@ automation that referenced the previous tracker.
 
 ## State and availability
 
+Each AP also has a diagnostic **Observer Status** sensor on its Observe device. It remains available and reports `online` or `offline`, independently of client presence.
+
 State is intentionally literal and immediate:
 
 | Observer state | Home Assistant |
@@ -197,12 +196,9 @@ State is intentionally literal and immediate:
 | `present` | Connected in the tracker's associated zone |
 | `absent` | `not_home` |
 | `unknown` | `unknown` |
-| Observer connection or stream integrity lost | `unavailable` |
+| Observer connection or stream integrity lost | That AP's entities become `unavailable` |
 
-There is no departure delay, polling interval, integration debounce, or
-multi-observer aggregation. A valid presence-changing WebSocket event updates
-the affected entity directly. Use a Home Assistant automation trigger with
-`for:` if a particular action needs confirmation time.
+There is no departure delay, polling interval, or integration debounce. A valid presence-changing WebSocket event updates the affected AP entity immediately. Global Presence is `home` if any healthy AP reports present; it is `not_home` only when every configured AP is healthy and reports absent; it is `unknown` when no AP reports present and at least one healthy AP reports unknown; and it is `unavailable` when no healthy AP can provide an authoritative result. An offline AP is never treated as absent. Use a Home Assistant automation trigger with `for:` if a particular action needs confirmation time.
 
 After a reconnect, sequence gap, epoch change, malformed state event, or unknown
 state-changing event, trackers remain unavailable until the integration accepts
