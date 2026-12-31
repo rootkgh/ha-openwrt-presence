@@ -9,6 +9,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.openwrt_presence.api import ObserverConnectionError
 from custom_components.openwrt_presence.config_flow import SUBENTRY_TYPE_OBSERVER
 from custom_components.openwrt_presence.const import (
     CONF_AGENT_ID,
@@ -155,4 +156,43 @@ async def test_global_presence_is_not_absence_when_one_ap_is_offline(hass) -> No
     assert state is not None
     assert state.state == "unavailable"
 
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+
+async def test_unreachable_observer_does_not_block_other_ap(hass) -> None:
+    """A transient failure on one AP does not prevent the other AP loading."""
+    entry = _parent_entry(hass)
+    start_count = 0
+
+    async def start_independently(manager, *, wait_for_snapshot=True) -> None:
+        nonlocal start_count
+        start_count += 1
+        if start_count == 2:
+            manager._store.apply_snapshot(
+                parse_snapshot(snapshot("present")), available=True
+            )
+
+    with (
+        patch(
+            "custom_components.openwrt_presence.ObserverClient.async_get_info",
+            side_effect=[
+                ObserverConnectionError("temporary network failure"),
+                parse_info({**info(), "agent_id": SECOND_AGENT_ID}),
+            ],
+        ),
+        patch(
+            "custom_components.openwrt_presence.ConnectionManager.async_start",
+            autospec=True,
+            side_effect=start_independently,
+        ) as start,
+    ):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+    assert start.await_count == 2
+    status_values = {
+        state.state for state in hass.states.async_all("sensor")
+    }
+    assert status_values == {"online", "offline"}
     assert await hass.config_entries.async_unload(entry.entry_id)
