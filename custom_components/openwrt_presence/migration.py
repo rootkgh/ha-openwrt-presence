@@ -260,6 +260,8 @@ def build_secure_migration_backup_payload(
                     "configuration_url",
                     "primary_config_entry",
                     "labels",
+                    "created_at",
+                    "modified_at",
                 )
             }
             for device in source_devices
@@ -287,6 +289,8 @@ def build_secure_migration_backup_payload(
                     "labels",
                     "options",
                     "categories",
+                    "created_at",
+                    "modified_at",
                 )
             }
             for entity in related_entities
