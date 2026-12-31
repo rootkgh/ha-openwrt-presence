@@ -7,6 +7,7 @@ from homeassistant.components.device_tracker.entity import BaseScannerEntity
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -182,11 +183,27 @@ class OpenWrtClientTracker(BaseScannerEntity):
             self.async_on_remove(
                 observer.store.subscribe_availability(self._async_write)
             )
+        self._async_set_registry_name()
+
+    @callback
+    def _async_set_registry_name(self) -> None:
+        """Pin the complete client/observer label as the registry display name.
+
+        Home Assistant 2026.10+ prefixes the device name to legacy entities
+        (``has_entity_name=False``). An explicit registry name is displayed
+        verbatim, which keeps automation selectors self-contained.
+        """
+        registry = er.async_get(self.hass)
+        entity = registry.async_get(self.entity_id)
+        name = self._entity_name()
+        if entity is not None and entity.name != name:
+            registry.async_update_entity(self.entity_id, name=name)
 
     @callback
     def _async_write(self) -> None:
         """Refresh names and state after a client metadata or presence event."""
         self._attr_name = self._entity_name()
+        self._async_set_registry_name()
         device_registry = dr.async_get(self.hass)
         device = device_registry.async_get_device(
             connections={(CONNECTION_NETWORK_MAC, self._mac)}
