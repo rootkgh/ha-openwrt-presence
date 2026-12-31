@@ -52,6 +52,7 @@ async def async_setup_entry(
         raise ConfigEntryNotReady("at least one observer must be configured")
 
     observers: dict[str, ObserverRuntimeData] = {}
+    start_observers: set[str] = set()
     device_registry = dr.async_get(hass)
 
     for subentry in subentries:
@@ -114,6 +115,8 @@ async def async_setup_entry(
             store=store,
             info=info,
         )
+        if can_start:
+            start_observers.add(subentry.subentry_id)
         device_registry.async_get_or_create(
             config_entry_id=entry.entry_id,
             config_subentry_id=subentry.subentry_id,
@@ -130,11 +133,8 @@ async def async_setup_entry(
 
     started: list[ConnectionManager] = []
     try:
-        for observer in observers.values():
-            if observer.info.version != "unknown":
-                await observer.manager.async_start(wait_for_snapshot=False)
-                started.append(observer.manager)
-            elif observer.client._host and observer.store.available:
+        for subentry_id, observer in observers.items():
+            if subentry_id in start_observers:
                 await observer.manager.async_start(wait_for_snapshot=False)
                 started.append(observer.manager)
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
