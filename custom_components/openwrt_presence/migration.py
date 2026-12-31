@@ -18,9 +18,7 @@ def build_migration_inventory(
     """Build a credential-free inventory; never mutate Home Assistant registries."""
     integration_entries = [entry for entry in entries if entry.domain == DOMAIN]
     legacy_entries = [
-        entry
-        for entry in integration_entries
-        if not getattr(entry, "subentries", {})
+        entry for entry in integration_entries if not getattr(entry, "subentries", {})
     ]
 
     observer_ids = [
@@ -29,9 +27,7 @@ def build_migration_inventory(
         if entry.data.get(CONF_AGENT_ID)
     ]
     duplicate_observers = sorted(
-        observer_id
-        for observer_id, count in Counter(observer_ids).items()
-        if count > 1
+        observer_id for observer_id, count in Counter(observer_ids).items() if count > 1
     )
     source_entry_ids = {entry.entry_id for entry in legacy_entries}
     source_entities = [
@@ -48,9 +44,7 @@ def build_migration_inventory(
     if legacy_entries and len(integration_entries) != len(legacy_entries):
         blocked_reasons.append("parent_entry_already_exists")
 
-    source_entity_keys = {
-        (item.platform, item.unique_id) for item in source_entities
-    }
+    source_entity_keys = {(item.platform, item.unique_id) for item in source_entities}
     target_global_ids = {
         f"global_mac:{item.unique_id.split('_mac:', 1)[1]}"
         for item in source_entities
@@ -71,14 +65,8 @@ def build_migration_inventory(
     device_inventory: list[dict[str, Any]] = []
     for device_id in sorted(source_device_ids & device_by_id.keys()):
         device = device_by_id[device_id]
-        device_entities = [
-            item for item in entities if item.device_id == device_id
-        ]
-        foreign_entities = [
-            item
-            for item in device_entities
-            if item.platform != DOMAIN
-        ]
+        device_entities = [item for item in entities if item.device_id == device_id]
+        foreign_entities = [item for item in device_entities if item.platform != DOMAIN]
         if foreign_entities:
             blocked_reasons.append("device_contains_foreign_integration_entities")
         device_inventory.append(

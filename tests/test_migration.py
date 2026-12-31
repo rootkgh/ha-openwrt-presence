@@ -90,7 +90,6 @@ def test_inventory_blocks_devices_with_foreign_entities():
     assert report["devices"][0]["foreign_entity_ids"] == ["sensor.foreign"]
 
 
-
 def test_inventory_blocks_existing_parent_entry_alongside_legacy_entries():
     parent = SimpleNamespace(
         domain="openwrt_presence",
@@ -110,12 +109,8 @@ def test_inventory_blocks_existing_parent_entry_alongside_legacy_entries():
 
 
 def test_inventory_blocks_global_tracker_unique_id_collision():
-    legacy_entity = _entity(
-        "device_tracker.client", "legacy", "device-a"
-    )
-    existing_global = _entity(
-        "device_tracker.global_client", "parent", "device-a"
-    )
+    legacy_entity = _entity("device_tracker.client", "legacy", "device-a")
+    existing_global = _entity("device_tracker.global_client", "parent", "device-a")
     existing_global.unique_id = "global_mac:02:00:00:00:00:01"
     report = build_migration_inventory(
         [_entry("legacy", "observer-a")],
