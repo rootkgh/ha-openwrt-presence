@@ -556,7 +556,6 @@ def test_inventory_detects_conflicting_device_names():
     assert report["merge_plan"][0]["status"] == "blocked"
 
 
-
 def test_secure_backup_payload_captures_sensitive_config_and_registry_context():
     entry = _entry("entry-a", "observer-a")
     entry.options = {"refresh_interval": 30}
@@ -569,7 +568,9 @@ def test_secure_backup_payload_captures_sensitive_config_and_registry_context():
     entity.name = "Family phone"
     entity.area_id = "living-room"
     entity.labels = {"mobile"}
-    foreign = _entity("sensor.foreign_context", "another-entry", "device-a", platform="other")
+    foreign = _entity(
+        "sensor.foreign_context", "another-entry", "device-a", platform="other"
+    )
     area = SimpleNamespace(
         id="living-room",
         name="Living room",
@@ -580,7 +581,13 @@ def test_secure_backup_payload_captures_sensitive_config_and_registry_context():
         created_at=datetime(2026, 12, 31, tzinfo=UTC),
         modified_at=datetime(2026, 12, 31, tzinfo=UTC),
     )
-    label = SimpleNamespace(label_id="family", name="Family", description="Family devices", icon="mdi:account-group", color="blue")
+    label = SimpleNamespace(
+        label_id="family",
+        name="Family",
+        description="Family devices",
+        icon="mdi:account-group",
+        color="blue",
+    )
 
     payload = build_secure_migration_backup_payload(
         [entry], [device], [entity, foreign], [area], [label], "backup-test-001"
@@ -598,11 +605,16 @@ def test_secure_backup_payload_captures_sensitive_config_and_registry_context():
     assert payload["config_entries"][0]["data"]["token"] == "never-export-this"
     assert payload["config_entries"][0]["options"] == {"refresh_interval": 30}
     assert payload["devices"][0]["name_by_user"] == "Family phone"
-    assert [item["entity_id"] for item in payload["entities"]] == ["device_tracker.phone", "sensor.foreign_context"]
+    assert [item["entity_id"] for item in payload["entities"]] == [
+        "device_tracker.phone",
+        "sensor.foreign_context",
+    ]
     assert payload["areas"][0]["id"] == "living-room"
     assert payload["areas"][0]["created_at"] == "2026-12-31T00:00:00+00:00"
     assert payload["labels"][0]["label_id"] == "family"
-    assert "never-export-this" not in str(build_migration_inventory([entry], [device], [entity, foreign]))
+    assert "never-export-this" not in str(
+        build_migration_inventory([entry], [device], [entity, foreign])
+    )
     assert entry.data["token"] == "never-export-this"
 
 
@@ -610,7 +622,9 @@ def test_secure_backup_payload_rejects_unsupported_values():
     entry = _entry("entry-a", "observer-a")
     entry.options = {"unsupported": object()}
     try:
-        build_secure_migration_backup_payload([entry], [], [], [], [], "backup-invalid-001")
+        build_secure_migration_backup_payload(
+            [entry], [], [], [], [], "backup-invalid-001"
+        )
     except TypeError as err:
         assert "Unsupported backup value type" in str(err)
     else:
@@ -626,14 +640,18 @@ def test_secure_backup_payload_requires_migration_id():
         raise AssertionError("empty migration IDs must be rejected")
 
 
-
 def test_secure_backup_payload_marks_unresolved_registry_references_incomplete():
     entity = _entity("device_tracker.phone", "entry-a", "missing-device")
     entity.area_id = "missing-area"
     entity.labels = {"missing-label"}
 
     payload = build_secure_migration_backup_payload(
-        [_entry("entry-a", "observer-a")], [], [entity], [], [], "backup-incomplete-001"
+        [_entry("entry-a", "observer-a")],
+        [],
+        [entity],
+        [],
+        [],
+        "backup-incomplete-001",
     )
 
     assert payload["complete"] is False
@@ -642,7 +660,6 @@ def test_secure_backup_payload_marks_unresolved_registry_references_incomplete()
     assert payload["missing_label_ids"] == ["missing-label"]
     assert payload["persisted"] is False
     assert payload["mutation_performed"] is False
-
 
 
 def test_secure_backup_persists_atomically_with_restrictive_permissions(tmp_path):
@@ -734,7 +751,6 @@ def test_secure_backup_rejects_payload_without_config_entries(tmp_path):
         assert "Config Entry" in str(err)
     else:
         raise AssertionError("Backup without Config Entries must be rejected")
-
 
 def test_secure_backup_rejects_symlink_backup_directory(tmp_path):
     outside = tmp_path / "outside"
