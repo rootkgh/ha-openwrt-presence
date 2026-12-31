@@ -191,18 +191,13 @@ async def test_config_entry_creates_push_tracker_and_unloads(hass) -> None:
     )
     assert device is not None
     assert device.name == "Client 02:00:00:00:00:01"
-    global_device = dr.async_get(hass).async_get_device(
-        identifiers={(DOMAIN, f"global_{CLIENT_ID}")}
-    )
-    assert global_device is not None
-    assert global_device.id != device.id
-    assert global_device.name == "Global Presence · Client 02:00:00:00:00:01"
     entity_entry = er.async_get(hass).async_get(entity_id)
     assert entity_entry is not None
     assert entity_entry.device_id == device.id
     global_entity_entry = er.async_get(hass).async_get(global_entity_id)
     assert global_entity_entry is not None
-    assert global_entity_entry.device_id == global_device.id
+    # Source and global entities for one MAC must share exactly one HA device.
+    assert global_entity_entry.device_id == device.id
     start.assert_awaited_once()
 
     entry.runtime_data.store.update_client(parse_client(client("absent")), 5)
