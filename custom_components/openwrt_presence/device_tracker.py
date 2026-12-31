@@ -112,7 +112,17 @@ class OpenWrtClientTracker(BaseScannerEntity):
 
     def _hostname(self) -> str | None:
         """Use only the primary observer (W1700K) as DHCP naming authority."""
-        primary = next(iter(self._entry.runtime_data.observers.values()), None)
+        observers = self._entry.runtime_data.observers.values()
+        primary = next(
+            (
+                observer
+                for observer in observers
+                if "w1700k" in observer.subentry.title.casefold()
+            ),
+            None,
+        )
+        if primary is None:
+            primary = next(iter(self._entry.runtime_data.observers.values()), None)
         if primary is None:
             return None
         client = primary.store.clients.get(self._client_id)
