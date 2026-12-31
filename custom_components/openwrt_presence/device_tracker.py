@@ -1,4 +1,4 @@
-""""Per-observer and globally aggregated client presence trackers."""
+"""Per-observer and globally aggregated client presence trackers."""
 
 from __future__ import annotations
 
@@ -157,4 +157,3 @@ class OpenWrtClientTracker(BaseScannerEntity):
     def _async_write(self) -> None:
         """Write the updated state immediately."""
         self.async_write_ha_state()
-"
