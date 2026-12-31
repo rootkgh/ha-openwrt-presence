@@ -225,9 +225,8 @@ or dashboard purpose.
 - **Cannot connect:** verify routing from the Home Assistant host to the observer
   and confirm the host and port.
 - **Invalid authentication:** retrieve the current token and use the
-  integration's reauthentication flow.
-- **Observer not ready:** check `GET /v1/health` and the observer logs. Home
-  Assistant retries setup after the observer has an authoritative snapshot.
+  observer's **Reconfigure observer** subentry flow and replace its bearer token.
+- **Observer not ready:** check `GET /v1/health` and the observer logs. the observer status remains offline until its push stream can establish an authoritative snapshot.
 - **Entities are unavailable:** the WebSocket is disconnected or its event
   sequence cannot be trusted. The integration reconnects with bounded
   exponential backoff and restores availability only from a complete snapshot.
