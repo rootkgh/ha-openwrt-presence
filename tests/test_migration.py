@@ -1,6 +1,11 @@
 """Tests for read-only migration inventory."""
 
+from enum import Enum
 from types import SimpleNamespace
+
+
+class _Disabler(Enum):
+    USER = "user"
 
 from custom_components.openwrt_presence.migration import (
     build_migration_inventory,
@@ -226,7 +231,7 @@ def test_inventory_captures_user_metadata_needed_for_preservation():
     entity.original_icon = None
     entity.labels = {"family", "mobile"}
     entity.area_id = "living-room"
-    entity.disabled_by = SimpleNamespace(value="user")
+    entity.disabled_by = _Disabler.USER
 
     device = _device("device-a", {"entry-a"})
     device.name_by_user = "My phone"
