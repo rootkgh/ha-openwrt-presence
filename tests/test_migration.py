@@ -443,9 +443,7 @@ def test_preflight_blocks_client_metadata_conflict():
         [first_entity, second_entity],
     )
 
-    preflight = build_migration_preflight(
-        inventory, inventory["snapshot_fingerprint"]
-    )
+    preflight = build_migration_preflight(inventory, inventory["snapshot_fingerprint"])
 
     assert preflight["ready_for_execution"] is False
     assert "client_merge_blocked" in preflight["blocked_reasons"]
