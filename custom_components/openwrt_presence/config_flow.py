@@ -6,6 +6,11 @@ from typing import Any
 
 import voluptuous as vol
 from homeassistant import config_entries
+from homeassistant.config_entries import (
+    ConfigEntry,
+    ConfigSubentryFlow,
+    SubentryFlowResult,
+)
 from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -42,6 +47,7 @@ from .const import (
 from .models import ProtocolError, UnsupportedObserverError
 
 CONF_ENABLE_NEW_TRACKERS = "enable_new_trackers"
+SUBENTRY_TYPE_OBSERVER = "observer"
 
 
 def _schema(defaults: dict[str, Any]) -> vol.Schema:
@@ -118,9 +124,17 @@ def _error_key(err: Exception) -> str:
 
 
 class OpenWrtPresenceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
-    """Configure one protocol-compatible observer."""
+    """Configure the parent hub entry and its observer subentries."""
 
     VERSION = 1
+
+    @classmethod
+    @callback
+    def async_get_supported_subentry_types(
+        cls, config_entry: ConfigEntry
+    ) -> dict[str, type[ConfigSubentryFlow]]:
+        """Expose AP observers as independently managed subentries."""
+        return {SUBENTRY_TYPE_OBSERVER: OpenWrtObserverSubentryFlow}
 
     def __init__(self) -> None:
         self._discovery: dict[str, Any] = {}
@@ -257,6 +271,69 @@ class OpenWrtPresenceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     ) -> config_entries.OptionsFlow:
         """Return the options flow."""
         return OpenWrtPresenceOptionsFlow()
+
+
+
+class OpenWrtObserverSubentryFlow(ConfigSubentryFlow):
+    """Add or reconfigure one OpenWrt AP under the parent integration entry."""
+
+    async def async_step_user(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Validate and add an observer AP."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                data, agent_id = await _validate_input(self.hass, user_input)
+            except Exception as err:  # noqa: BLE001
+                errors["base"] = _error_key(err)
+            else:
+                entry = self.hass.config_entries.async_get_known_entry(self.handler[0])
+                if any(
+                    subentry.unique_id == agent_id
+                    for subentry in entry.subentries.values()
+                ):
+                    return self.async_abort(reason="already_configured")
+                return self.async_create_entry(
+                    title=f"OpenWrt AP {agent_id[:8]}",
+                    data=data,
+                    unique_id=agent_id,
+                )
+        return self.async_show_form(
+            step_id="user",
+            data_schema=_schema(user_input or {}),
+            errors=errors,
+        )
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Update an AP endpoint without changing its observer identity."""
+        entry = self.hass.config_entries.async_get_known_entry(self.handler[0])
+        subentry = entry.subentries[self.context["subentry_id"]]
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            candidate = dict(user_input)
+            if not candidate[CONF_TOKEN]:
+                candidate[CONF_TOKEN] = subentry.data[CONF_TOKEN]
+            try:
+                data, agent_id = await _validate_input(self.hass, candidate)
+            except Exception as err:  # noqa: BLE001
+                errors["base"] = _error_key(err)
+            else:
+                if agent_id != subentry.unique_id:
+                    errors["base"] = "observer_identity_changed"
+                else:
+                    return self.async_update_reload_and_abort(
+                        entry, subentry, data=data
+                    )
+        defaults = dict(subentry.data)
+        defaults[CONF_TOKEN] = ""
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=_schema(user_input or defaults),
+            errors=errors,
+        )
 
 
 class OpenWrtPresenceOptionsFlow(config_entries.OptionsFlow):
