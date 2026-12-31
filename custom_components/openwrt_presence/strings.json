@@ -100,6 +100,11 @@
       },
       "abort": {
         "already_configured": "This access point is already configured."
+      },
+      "entry_type": "OpenWrt access point",
+      "initiate_flow": {
+        "user": "Add access point",
+        "reconfigure": "Reconfigure access point"
       }
     }
   }

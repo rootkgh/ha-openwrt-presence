@@ -288,7 +288,7 @@ class OpenWrtObserverSubentryFlow(ConfigSubentryFlow):
             except Exception as err:  # noqa: BLE001
                 errors["base"] = _error_key(err)
             else:
-                entry = self.hass.config_entries.async_get_known_entry(self.handler[0])
+                entry = self._get_entry()
                 if any(
                     subentry.unique_id == agent_id
                     for subentry in entry.subentries.values()
