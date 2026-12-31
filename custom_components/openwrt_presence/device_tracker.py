@@ -13,11 +13,12 @@ from . import OpenWrtPresenceConfigEntry
 from .config_flow import CONF_ENABLE_NEW_TRACKERS
 from .const import DOMAIN
 from .presence import aggregate_presence
+from .runtime import ObserverRuntimeData
 
 PARALLEL_UPDATES = 0
 
 
-def _observer_display_name(observer: object) -> str:
+def _observer_display_name(observer: ObserverRuntimeData) -> str:
     """Return a concise AP label instead of a raw Zeroconf service FQDN."""
     subentry = getattr(observer, "subentry", observer)
     title = subentry.title.strip()
