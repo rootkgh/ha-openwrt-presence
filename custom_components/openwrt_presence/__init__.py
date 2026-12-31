@@ -93,6 +93,7 @@ async def async_setup_entry(
         )
 
     entry.runtime_data = OpenWrtPresenceRuntimeData(observers=observers)
+    entry.async_on_unload(entry.add_update_listener(async_reload_entry))
 
     started: list[ConnectionManager] = []
     try:

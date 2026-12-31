@@ -350,7 +350,7 @@ class OpenWrtPresenceObserverSubentryFlow(config_entries.ConfigSubentryFlow):
             else:
                 if agent_id != subentry.unique_id:
                     return self.async_abort(reason="unique_id_mismatch")
-                return self.async_update_reload_and_abort(
+                return self.async_update_and_abort(
                     entry, subentry, data=data, unique_id=agent_id
                 )
         return self.async_show_form(
