@@ -176,15 +176,18 @@ def build_secure_migration_backup_payload(
             for entity in related_entities
         ],
         "areas": [
-            _backup_json_copy(area)
-            for area in sorted(
-                areas,
-                key=lambda item: getattr(item, "id", ""),
-            )
+            {
+                field: _backup_json_copy(getattr(area, field, None))
+                for field in ("id", "name", "picture", "aliases", "floor_id", "labels")
+            }
+            for area in sorted(areas, key=lambda item: getattr(item, "id", ""))
             if getattr(area, "id", None) in referenced_area_ids
         ],
         "labels": [
-            _backup_json_copy(label)
+            {
+                field: _backup_json_copy(getattr(label, field, None))
+                for field in ("label_id", "name", "description", "icon", "color")
+            }
             for label in sorted(
                 labels,
                 key=lambda item: getattr(item, "label_id", getattr(item, "id", "")),
