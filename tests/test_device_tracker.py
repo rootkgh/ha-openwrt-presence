@@ -302,3 +302,4 @@ async def test_legacy_entity_id_cleanup_preserves_user_registry_metadata(hass) -
     assert migrated.area_id == "living-room"
     assert migrated.disabled_by == er.RegistryEntryDisabler.USER
 
+
