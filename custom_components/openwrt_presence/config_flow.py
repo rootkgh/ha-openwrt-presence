@@ -49,29 +49,25 @@ CONF_PARENT_ENTRY_UNIQUE_ID = "openwrt_presence_parent"
 SUBENTRY_TYPE_OBSERVER = "observer"
 
 
-def _schema(
-    defaults: dict[str, Any], *, include_name: bool = True
-) -> vol.Schema:
+def _schema(defaults: dict[str, Any], *, include_name: bool = True) -> vol.Schema:
     schema: dict[Any, Any] = {
-            vol.Required(
-                CONF_HOST, default=defaults.get(CONF_HOST, "")
-            ): TextSelector(),
-            vol.Required(
-                CONF_PORT, default=defaults.get(CONF_PORT, DEFAULT_PORT)
-            ): NumberSelector(
-                NumberSelectorConfig(min=1, max=65535, mode=NumberSelectorMode.BOX)
-            ),
-            vol.Required(CONF_TOKEN, default=""): TextSelector(
-                TextSelectorConfig(type=TextSelectorType.PASSWORD)
-            ),
-            vol.Required(
-                CONF_USE_SSL,
-                default=defaults.get(CONF_USE_SSL, DEFAULT_USE_SSL),
-            ): BooleanSelector(),
-            vol.Required(
-                CONF_VERIFY_SSL,
-                default=defaults.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL),
-            ): BooleanSelector(),
+        vol.Required(CONF_HOST, default=defaults.get(CONF_HOST, "")): TextSelector(),
+        vol.Required(
+            CONF_PORT, default=defaults.get(CONF_PORT, DEFAULT_PORT)
+        ): NumberSelector(
+            NumberSelectorConfig(min=1, max=65535, mode=NumberSelectorMode.BOX)
+        ),
+        vol.Required(CONF_TOKEN, default=""): TextSelector(
+            TextSelectorConfig(type=TextSelectorType.PASSWORD)
+        ),
+        vol.Required(
+            CONF_USE_SSL,
+            default=defaults.get(CONF_USE_SSL, DEFAULT_USE_SSL),
+        ): BooleanSelector(),
+        vol.Required(
+            CONF_VERIFY_SSL,
+            default=defaults.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL),
+        ): BooleanSelector(),
     }
     if include_name:
         schema[
@@ -359,8 +355,6 @@ class OpenWrtPresenceObserverSubentryFlow(config_entries.ConfigSubentryFlow):
                 )
         return self.async_show_form(
             step_id="reconfigure",
-            data_schema=_schema(
-                user_input or dict(subentry.data), include_name=False
-            ),  # type: ignore[arg-type]
+            data_schema=_schema(user_input or dict(subentry.data), include_name=False),  # type: ignore[arg-type]
             errors=errors,
         )
