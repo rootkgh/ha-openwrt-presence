@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import logging
+
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
+from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
@@ -25,11 +27,13 @@ from .const import (
     PLATFORMS,
 )
 from .manager import ConnectionManager
-from .models import ProtocolError, UnsupportedObserverError
+from .models import ObserverInfo, ProtocolError, UnsupportedObserverError
 from .runtime import ObserverRuntimeData, OpenWrtPresenceRuntimeData
 from .store import ObserverStore
 
 type OpenWrtPresenceConfigEntry = ConfigEntry[OpenWrtPresenceRuntimeData]
+
+_LOGGER = logging.getLogger(__name__)
 
 
 async def async_reload_entry(
@@ -60,16 +64,35 @@ async def async_setup_entry(
             use_ssl=data[CONF_USE_SSL],
             verify_ssl=data[CONF_VERIFY_SSL],
         )
+        can_start = True
         try:
             info = await client.async_get_info()
             if info.agent_id != data[CONF_AGENT_ID]:
-                raise ConfigEntryNotReady("observer identity changed")
-        except ObserverAuthError as err:
-            raise ConfigEntryAuthFailed from err
-        except (ObserverConnectionError, ObserverNotReadyError) as err:
-            raise ConfigEntryNotReady from err
+                can_start = False
+                raise ObserverError("observer identity changed")
+        except (ObserverAuthError, ObserverConnectionError, ObserverNotReadyError) as err:
+            _LOGGER.warning(
+                "Observer %s is not reachable during setup; its stream will retry: %s",
+                subentry.title,
+                err,
+            )
+            info = ObserverInfo(
+                agent_id=data[CONF_AGENT_ID],
+                version="unknown",
+                capabilities=frozenset(),
+            )
         except (ObserverError, ProtocolError, UnsupportedObserverError) as err:
-            raise ConfigEntryNotReady from err
+            can_start = False
+            _LOGGER.error(
+                "Observer %s failed validation and will remain offline: %s",
+                subentry.title,
+                err,
+            )
+            info = ObserverInfo(
+                agent_id=data[CONF_AGENT_ID],
+                version="unknown",
+                capabilities=frozenset(),
+            )
 
         store = ObserverStore()
 
@@ -108,8 +131,12 @@ async def async_setup_entry(
     started: list[ConnectionManager] = []
     try:
         for observer in observers.values():
-            await observer.manager.async_start(wait_for_snapshot=False)
-            started.append(observer.manager)
+            if observer.info.version != "unknown":
+                await observer.manager.async_start(wait_for_snapshot=False)
+                started.append(observer.manager)
+            elif observer.client._host and observer.store.available:
+                await observer.manager.async_start(wait_for_snapshot=False)
+                started.append(observer.manager)
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     except Exception:
         for manager in started:
