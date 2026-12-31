@@ -25,7 +25,7 @@ from .const import (
     PLATFORMS,
 )
 from .manager import ConnectionManager
-from .models import ObserverInfo, ProtocolError, UnsupportedObserverError
+from .models import ProtocolError, UnsupportedObserverError
 from .runtime import ObserverRuntimeData, OpenWrtPresenceRuntimeData
 from .store import ObserverStore
 
