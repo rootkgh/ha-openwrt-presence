@@ -25,6 +25,7 @@ from custom_components.openwrt_presence.const import (
 from custom_components.openwrt_presence.device_tracker import (
     LegacyOpenWrtClientTracker,
     OpenWrtClientTracker,
+    _async_migrate_legacy_entity_ids,
     _legacy_registered_client_ids,
 )
 from custom_components.openwrt_presence.manager import ConnectionManager
@@ -264,3 +265,39 @@ async def test_legacy_entry_recovers_registered_mac_clients_when_offline(hass) -
         entry, ObserverStore(), "mac:02:00:00:00:00:01"
     )
     assert tracker.unique_id == f"{AGENT_ID}_mac:02:00:00:00:00:01"
+
+async def test_legacy_entity_id_cleanup_preserves_user_registry_metadata(hass) -> None:
+    """The legacy generated-ID cleanup must not reset user customizations."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=AGENT_ID,
+        title="W1700K",
+        data=observer_data(AGENT_ID),
+    )
+    entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    registry_entry = registry.async_get_or_create(
+        "device_tracker",
+        DOMAIN,
+        f"{AGENT_ID}_mac:02:00:00:00:00:01",
+        config_entry=entry,
+        suggested_object_id=f"openwrt_presence_{AGENT_ID}_mac_02_00_00_00_00_01",
+    )
+    registry.async_update_entity(
+        registry_entry.entity_id,
+        name="Family phone",
+        icon="mdi:cellphone",
+        area_id="living-room",
+        disabled_by=er.RegistryEntryDisabler.USER,
+    )
+
+    _async_migrate_legacy_entity_ids(hass, entry)
+
+    migrated = registry.async_get("device_tracker.client_02_00_00_00_00_01")
+    assert migrated is not None
+    assert migrated.unique_id == f"{AGENT_ID}_mac:02:00:00:00:00:01"
+    assert migrated.name == "Family phone"
+    assert migrated.icon == "mdi:cellphone"
+    assert migrated.area_id == "living-room"
+    assert migrated.disabled_by == er.RegistryEntryDisabler.USER
+
