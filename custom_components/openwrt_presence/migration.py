@@ -230,9 +230,7 @@ def build_migration_inventory(
                         key=lambda item: item.entity_id,
                     )
                 ],
-                "metadata_conflicts": client[
-                    "conflicting_device_metadata_fields"
-                ],
+                "metadata_conflicts": client["conflicting_device_metadata_fields"],
                 "blocked_reasons": client_blockers,
             }
         )
@@ -277,10 +275,20 @@ def build_migration_inventory(
                     getattr(device_by_id[device_id], "config_subentries", {}).keys()
                 ),
                 "identifiers": sorted(
-                    [list(value) for value in getattr(device_by_id[device_id], 'identifiers', set())]
+                    [
+                        list(value)
+                        for value in getattr(
+                            device_by_id[device_id], "identifiers", set()
+                        )
+                    ]
                 ),
                 "connections": sorted(
-                    [list(value) for value in getattr(device_by_id[device_id], 'connections', set())]
+                    [
+                        list(value)
+                        for value in getattr(
+                            device_by_id[device_id], "connections", set()
+                        )
+                    ]
                 ),
                 "disabled_by": (
                     device_by_id[device_id].disabled_by.value
@@ -420,6 +428,7 @@ async def async_build_migration_inventory(hass: HomeAssistant) -> dict[str, Any]
     entities = list(er.async_get(hass).entities.values())
     return build_migration_inventory(entries, devices, entities)
 
+
 def build_migration_preflight(
     inventory: dict[str, Any], reviewed_fingerprint: str
 ) -> dict[str, Any]:
@@ -452,6 +461,7 @@ def build_migration_preflight(
             "require_separate_explicit_cleanup_confirmation",
         ],
     }
+
 
 
 
