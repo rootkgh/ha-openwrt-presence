@@ -85,9 +85,10 @@ def build_migration_inventory(
             "areas": sorted(
                 {item.area_id for item in grouped if item.area_id is not None}
             ),
-            "requires_device_metadata_review": len(
-                {item.device_id for item in grouped if item.device_id is not None}
-            ) > 1,
+            "requires_device_metadata_review": (
+                len({item.device_id for item in grouped if item.device_id is not None})
+                > 1
+            ),
         }
         for mac, grouped in sorted(client_entities.items())
     ]
