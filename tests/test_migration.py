@@ -2,7 +2,7 @@
 
 from types import SimpleNamespace
 
-from custom_components.openwrt_presence.migration import build_migration_inventory
+from custom_components.openwrt_presence.migration import (\n    build_migration_inventory,\n    build_migration_preflight,\n)
 
 
 def _entry(entry_id: str, observer_id: str):
@@ -390,3 +390,60 @@ def test_inventory_snapshot_fingerprint_is_deterministic():
     assert first["snapshot_fingerprint"] == second["snapshot_fingerprint"]
     assert len(first["snapshot_fingerprint"]) == 64
 
+def test_preflight_requires_reviewed_current_snapshot_and_lists_safeguards():
+    inventory = build_migration_inventory(
+        [_entry("entry-a", "observer-a")],
+        [_device("device-a", {"entry-a"})],
+        [_entity("device_tracker.phone", "entry-a", "device-a")],
+    )
+
+    preflight = build_migration_preflight(
+        inventory, inventory["snapshot_fingerprint"]
+    )
+
+    assert preflight["schema_version"] == 1
+    assert preflight["mode"] == "preflight_only"
+    assert preflight["ready_for_execution"] is True
+    assert preflight["mutation_performed"] is False
+    assert preflight["blocked_reasons"] == []
+    assert "create_and_verify_full_registry_backup" in preflight["required_safeguards"]
+    assert "rollback_from_journal_on_any_failure" in preflight["required_safeguards"]
+
+
+def test_preflight_blocks_unreviewed_or_stale_snapshot():
+    inventory = build_migration_inventory(
+        [_entry("entry-a", "observer-a")],
+        [_device("device-a", {"entry-a"})],
+        [_entity("device_tracker.phone", "entry-a", "device-a")],
+    )
+
+    unreviewed = build_migration_preflight(inventory, "")
+    stale = build_migration_preflight(inventory, "0" * 64)
+
+    assert unreviewed["ready_for_execution"] is False
+    assert stale["ready_for_execution"] is False
+    assert "snapshot_changed_or_unreviewed" in stale["blocked_reasons"]
+    assert stale["mutation_performed"] is False
+
+
+def test_preflight_blocks_client_metadata_conflict():
+    first = _device("device-ap1", {"entry-a"})
+    first.name_by_user = "Living room phone"
+    second = _device("device-ap2", {"entry-b"})
+    second.name_by_user = "Bedroom phone"
+    first_entity = _entity("device_tracker.ap1_phone", "entry-a", "device-ap1")
+    second_entity = _entity("device_tracker.ap2_phone", "entry-b", "device-ap2")
+    second_entity.unique_id = "entry-b_mac:02:00:00:00:00:01"
+    inventory = build_migration_inventory(
+        [_entry("entry-a", "observer-a"), _entry("entry-b", "observer-b")],
+        [first, second],
+        [first_entity, second_entity],
+    )
+
+    preflight = build_migration_preflight(
+        inventory, inventory["snapshot_fingerprint"]
+    )
+
+    assert preflight["ready_for_execution"] is False
+    assert "client_merge_blocked" in preflight["blocked_reasons"]
+\n
