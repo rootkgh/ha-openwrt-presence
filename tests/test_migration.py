@@ -4,11 +4,9 @@ from types import SimpleNamespace
 
 from custom_components.openwrt_presence.migration import (
     build_migration_inventory,
-    build_migration_preflight,
     build_migration_journal_proposal,
+    build_migration_preflight,
 )
-
-
 def _entry(entry_id: str, observer_id: str):
     return SimpleNamespace(
         domain="openwrt_presence",
