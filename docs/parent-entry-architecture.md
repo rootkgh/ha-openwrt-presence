@@ -30,8 +30,11 @@ existing parent entry; it must never create a second parent for the same
 installation.
 
 Existing installations created by the legacy per-observer flow remain
-supported until an explicit, tested migration is available. A parent entry
-must not be created automatically alongside legacy entries.
+supported by a compatibility runtime and tracker entity path until an
+explicit, tested migration is available. The compatibility path retains the
+legacy observer-scoped tracker unique IDs and recovers registered MACs from
+the entity registry even when the observer is offline. It does not create a
+parent entry automatically alongside legacy entries.
 
 ## Runtime model
 
@@ -67,13 +70,23 @@ must never be treated as absent.
 ## Migration safety
 
 Migration is a separate phase after the new runtime and entity ownership model
-is proven. It must inventory all relevant config entries, device registry
-records, and entity registry records before mutation. It must not move entities
+is proven. The first migration deliverable is a read-only dry-run report; it
+must inventory all relevant config entries, device registry records, and
+entity registry records before mutation. The report must list source entry
+IDs and observer identities, every affected entity ID/unique ID and its
+current owner, each affected device ID and its config-entry/subentry
+associations, and all potential collisions. It must never include bearer
+tokens, passwords, or complete connection data. It must not move entities
 owned by another integration. If a duplicate client device contains entities
 from another integration, migration aborts before changing any registry
-record. The migration is idempotent, records a complete pre-migration backup,
-and leaves legacy config entries intact until the new parent entry and all
-subentries have successfully loaded and verified. No destructive cleanup is
+record. The dry-run must mark the plan blocked if an observer identity is duplicated,
+an entity registry unique ID would collide, a referenced source entry is
+missing, a target device/entity association is ambiguous, or any affected
+device contains entities from another integration. A clean dry-run is still
+not permission to mutate. The eventual migration must be idempotent, record a
+complete pre-migration backup, and leave legacy config entries intact until
+the new parent entry and all subentries have successfully loaded and verified.
+Only then may a separate, explicitly confirmed cleanup step remove old entries. No destructive cleanup is
 part of initial setup.
 
 ## Implementation and verification gates
@@ -85,8 +98,10 @@ part of initial setup.
 3. Implement parent-level client coordinator, source-specific entities,
    global presence semantics, and single-device registry assertions.
 4. Implement diagnostic observer entities with correct subentry ownership.
-5. Implement migration analysis and dry-run reporting before any registry
-   mutation; add rollback and idempotency tests.
+5. Implement a read-only migration inventory and dry-run report; verify
+   collision and foreign-integration detection before any registry mutation.
+   Only then implement an explicit, reversible migration with rollback and
+   idempotency tests.
 6. Run the repository's full `scripts/check.sh`, Hassfest, and HACS checks.
 7. Test against a real Home Assistant instance before recommending upgrade.
 8. Publish an upgrade procedure with backup and rollback steps. Do not ask the
@@ -100,3 +115,19 @@ subentries are added through `ConfigSubentryFlow`. Platforms receive the
 subentry ID when adding observer-owned entities. Keep device and entity
 registry ownership aligned with the single-entry ownership model supported by
 current Home Assistant releases.
+
+
+## Current implementation notes
+
+- The new parent runtime and entity ownership model are implemented on the
+  development branch, with independent observer managers and parent-owned
+  client trackers.
+- Legacy per-observer entries have a compatibility runtime. Their existing
+  tracker unique IDs remain observer-scoped; registered client MACs are
+  recovered from the entity registry so offline clients are not lost at
+  startup.
+- No registry migration is currently performed. The old config entries are
+  not deleted, and there is no installation or upgrade instruction in this
+  branch yet.
+- Full CI is still a release gate. A Hassfest/HACS pass does not substitute
+  for the complete test, type-check, lint, and release-consistency suite.
