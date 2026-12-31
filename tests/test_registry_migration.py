@@ -225,6 +225,10 @@ def test_migration_aborts_if_duplicate_client_has_foreign_entities(hass):
                 [own_entity] if entry_id == "legacy-b" else []
             ),
         ),
+        patch(
+            "custom_components.openwrt_presence.registry_migration.er.async_entries_for_device",
+            return_value=[own_entity, foreign_entity],
+        ),
         pytest.raises(RuntimeError, match="other integrations"),
     ):
         async_migrate_legacy_registries(

@@ -57,10 +57,15 @@ def async_migrate_legacy_registries(
     entity_registry = er.async_get(hass)
 
     # Index only devices owned by the legacy OpenWrt Presence entries.
+    # Preserve the caller's order (normally oldest/primary observer first) so
+    # ties in customization do not select a different canonical device merely
+    # because set iteration order changed between runs.
     legacy_devices = [
         device
-        for entry_id in legacy_ids
-        for device in dr.async_entries_for_config_entry(device_registry, entry_id)
+        for entry in legacy_entries
+        for device in dr.async_entries_for_config_entry(
+            device_registry, entry.entry_id
+        )
     ]
     observer_device_subentries: dict[str, str] = {}
     client_devices: dict[str, list[dr.DeviceEntry]] = defaultdict(list)
@@ -102,9 +107,9 @@ def async_migrate_legacy_registries(
     # applying any changes. Unknown legacy entities are not silently orphaned.
     entity_moves: list[tuple[er.RegistryEntry, str | None, str | None]] = []
     device_by_id = {device.id: device for device in legacy_devices}
-    for entry_id in legacy_ids:
+    for entry in legacy_entries:
         for registry_entry in er.async_entries_for_config_entry(
-            entity_registry, entry_id
+            entity_registry, entry.entry_id
         ):
             if registry_entry.platform != DOMAIN:
                 continue
