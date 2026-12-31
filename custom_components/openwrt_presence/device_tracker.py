@@ -26,7 +26,7 @@ def _observer_display_name(observer: ObserverRuntimeData) -> str:
     prefix = "openwrt-presence-agent-"
     if title.startswith(prefix):
         return f"AP {title[len(prefix) :]}"
-    return title
+    return str(title)
 
 
 async def async_setup_entry(
