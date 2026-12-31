@@ -107,7 +107,7 @@ async def test_two_aps_create_one_client_device_and_three_trackers(hass) -> None
         connections={(dr.CONNECTION_NETWORK_MAC, "02:00:00:00:00:01")}
     )
     assert device is not None
-    assert device.name == "Galaxy-S24"
+    assert device.name == "Galaxy-S24 (02:00:00:00:00:01)"
 
     registry = er.async_get(hass)
     entities = [
@@ -131,7 +131,7 @@ async def test_two_aps_create_one_client_device_and_three_trackers(hass) -> None
     )
     global_state = hass.states.get(global_registry_entry.entity_id)
     assert global_state is not None
-    assert "Global Presence (Galaxy-S24)" in global_state.attributes["friendly_name"]
+    assert "Global Presence (Galaxy-S24, 02:00:00:00:00:01)" in global_state.attributes["friendly_name"]
 
     source_names = {
         hass.states.get(item.entity_id).attributes["friendly_name"]
@@ -139,8 +139,8 @@ async def test_two_aps_create_one_client_device_and_three_trackers(hass) -> None
         if not item.unique_id.startswith("global_mac:")
     }
     assert source_names == {
-        "W1700K Presence (Galaxy-S24)",
-        "BE5000 Presence (Galaxy-S24)",
+        "W1700K Presence (Galaxy-S24, 02:00:00:00:00:01)",
+        "BE5000 Presence (Galaxy-S24, 02:00:00:00:00:01)",
     }
 
     assert await hass.config_entries.async_unload(entry.entry_id)
