@@ -7,7 +7,6 @@ from custom_components.openwrt_presence.models import (
     ProtocolError,
     UnsupportedObserverError,
     parse_client,
-    parse_client,
     parse_info,
     parse_snapshot,
 )
