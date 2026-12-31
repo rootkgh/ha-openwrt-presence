@@ -3,15 +3,15 @@
 from enum import Enum
 from types import SimpleNamespace
 
-
-class _Disabler(Enum):
-    USER = "user"
-
 from custom_components.openwrt_presence.migration import (
     build_migration_inventory,
     build_migration_journal_proposal,
     build_migration_preflight,
 )
+
+
+class _Disabler(Enum):
+    USER = "user"
 
 
 def _entry(entry_id: str, observer_id: str):
