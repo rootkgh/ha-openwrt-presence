@@ -18,6 +18,7 @@ from custom_components.openwrt_presence.const import (
     DOMAIN,
 )
 from custom_components.openwrt_presence.models import parse_info, parse_snapshot
+
 from .helpers import AGENT_ID, CLIENT_ID, TOKEN, info, snapshot
 
 SECOND_AGENT_ID = "ffeeddccbbaa99887766554433221100"
