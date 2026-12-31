@@ -734,3 +734,25 @@ def test_secure_backup_rejects_payload_without_config_entries(tmp_path):
         assert "Config Entry" in str(err)
     else:
         raise AssertionError("Backup without Config Entries must be rejected")
+
+
+def test_secure_backup_rejects_symlink_backup_directory(tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    backup_dir = tmp_path / "openwrt_presence_backups"
+    backup_dir.symlink_to(outside, target_is_directory=True)
+    payload = {
+        "migration_id": "symlink_test",
+        "sensitive": True,
+        "credentials_may_be_present": True,
+        "complete": True,
+        "config_entries": [{"entry_id": "entry-a"}],
+    }
+
+    try:
+        persist_secure_migration_backup_payload(payload, tmp_path)
+    except OSError as err:
+        assert "symbolic link" in str(err)
+    else:
+        raise AssertionError("Symbolic-link backup directory must be rejected")
+    assert not list(outside.iterdir())
