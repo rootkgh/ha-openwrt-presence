@@ -221,7 +221,7 @@ async def test_zeroconf_service_name_is_shortened_in_tracker(hass) -> None:
     from custom_components.openwrt_presence.device_tracker import _observer_display_name
 
     first = entry.subentries["observer-one"]
-    assert _observer_display_name(first) == "W1700K"
+    assert _observer_display_name(SimpleNamespace(subentry=first)) == "W1700K"
     zeroconf_observer = SimpleNamespace(
         subentry=SimpleNamespace(
             title="openwrt-presence-agent-8a557fd2._openwrt-presence-agent._tcp.local."
