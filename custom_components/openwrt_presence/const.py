@@ -30,4 +30,3 @@ EVENT_CLIENT_CHANGED: Final = "client_changed"
 EVENT_CLIENT_ADDED: Final = "client_added"
 EVENT_AVAILABILITY_CHANGED: Final = "availability_changed"
 
-SERVICE_MIGRATION_PREVIEW: Final = "migration_preview"
