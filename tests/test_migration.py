@@ -321,3 +321,72 @@ def test_inventory_blocks_orphaned_integration_entities():
         }
     ]
 
+def test_merge_plan_preserves_tracker_ids_and_moves_ownership_to_parent():
+    first = _entity("device_tracker.ap1_phone", "entry-a", "device-ap1")
+    second = _entity("device_tracker.ap2_phone", "entry-b", "device-ap2")
+    second.unique_id = "entry-b_mac:02:00:00:00:00:01"
+
+    report = build_migration_inventory(
+        [_entry("entry-a", "observer-a"), _entry("entry-b", "observer-b")],
+        [
+            _device("device-ap1", {"entry-a"}),
+            _device("device-ap2", {"entry-b"}),
+        ],
+        [first, second],
+    )
+
+    plan = report["merge_plan"][0]
+    assert plan["client_mac"] == "02:00:00:00:00:01"
+    assert plan["device_action"] == "merge_into_single_mac_device"
+    assert plan["canonical_device"] == {
+        "connection_type": "mac",
+        "connection": "02:00:00:00:00:01",
+        "name_default": "Client 02:00:00:00:00:01",
+    }
+    assert [
+        (
+            action["entity_id"],
+            action["unique_id"],
+            action["target_owner"],
+            action["target_config_subentry_id"],
+            action["preserve_entity_id"],
+            action["preserve_unique_id"],
+            action["preserve_registry_metadata"],
+        )
+        for action in plan["entity_actions"]
+    ] == [
+        (
+            "device_tracker.ap1_phone",
+            "entry-a_mac:02:00:00:00:00:01",
+            "future_parent_entry",
+            None,
+            True,
+            True,
+            True,
+        ),
+        (
+            "device_tracker.ap2_phone",
+            "entry-b_mac:02:00:00:00:00:01",
+            "future_parent_entry",
+            None,
+            True,
+            True,
+            True,
+        ),
+    ]
+    assert report["mutation_performed"] is False
+
+
+def test_inventory_snapshot_fingerprint_is_deterministic():
+    args = (
+        [_entry("entry-a", "observer-a")],
+        [_device("device-a", {"entry-a"})],
+        [_entity("device_tracker.phone", "entry-a", "device-a")],
+    )
+
+    first = build_migration_inventory(*args)
+    second = build_migration_inventory(*args)
+
+    assert first["snapshot_fingerprint"] == second["snapshot_fingerprint"]
+    assert len(first["snapshot_fingerprint"]) == 64
+
