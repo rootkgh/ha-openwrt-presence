@@ -30,6 +30,13 @@ _LOGGER = logging.getLogger(__name__)
 type OpenWrtPresenceConfigEntry = ConfigEntry[OpenWrtPresenceRuntimeData]
 
 
+async def async_reload_entry(
+    hass: HomeAssistant, entry: OpenWrtPresenceConfigEntry
+) -> None:
+    """Reload after an observer subentry or parent option changes."""
+    await hass.config_entries.async_reload(entry.entry_id)
+
+
 async def async_setup_entry(
     hass: HomeAssistant, entry: OpenWrtPresenceConfigEntry
 ) -> bool:
