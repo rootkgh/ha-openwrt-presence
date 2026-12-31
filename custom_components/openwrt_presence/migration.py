@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from collections import Counter
 import hashlib
 import json
+from collections import Counter
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -236,6 +236,11 @@ def build_migration_inventory(
                 "config_subentry_id": getattr(item, "config_subentry_id", None),
                 "device_id": item.device_id,
                 "area_id": item.area_id,
+                "name": getattr(item, "name", None),
+                "original_name": getattr(item, "original_name", None),
+                "icon": getattr(item, "icon", None),
+                "original_icon": getattr(item, "original_icon", None),
+                "labels": sorted(getattr(item, "labels", set())),
                 "disabled_by": (
                     item.disabled_by.value if item.disabled_by is not None else None
                 ),
@@ -245,8 +250,18 @@ def build_migration_inventory(
         "devices": [
             {
                 "device_id": device_id,
+                "name": device_by_id[device_id].name,
                 "name_by_user": getattr(device_by_id[device_id], "name_by_user", None),
                 "area_id": device_by_id[device_id].area_id,
+                "disabled_by": (
+                    device_by_id[device_id].disabled_by.value
+                    if getattr(device_by_id[device_id], "disabled_by", None) is not None
+                    else None
+                ),
+                "manufacturer": getattr(device_by_id[device_id], "manufacturer", None),
+                "model": getattr(device_by_id[device_id], "model", None),
+                "sw_version": getattr(device_by_id[device_id], "sw_version", None),
+                "hw_version": getattr(device_by_id[device_id], "hw_version", None),
                 "labels": sorted(getattr(device_by_id[device_id], "labels", set())),
             }
             for device_id in sorted(source_device_ids & device_by_id.keys())
