@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Mapping
+from enum import Enum
 from collections import Counter
 from typing import Any
 
@@ -12,6 +14,188 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 from .const import CONF_AGENT_ID, DOMAIN
+
+
+def _backup_json_default(value: Any) -> Any:
+    """Convert Home Assistant registry containers into JSON-safe backup values."""
+    if isinstance(value, Enum):
+        return value.value
+    if isinstance(value, Mapping):
+        return dict(value)
+    if isinstance(value, (set, frozenset)):
+        return sorted(value)
+    raise TypeError(f"Unsupported backup value type: {type(value).__name__}")
+
+
+def _backup_json_copy(value: Any) -> Any:
+    """Return a detached JSON-compatible copy or fail closed."""
+    return json.loads(json.dumps(value, default=_backup_json_default))
+
+
+def build_secure_migration_backup_payload(
+    entries: list[Any],
+    devices: list[Any],
+    entities: list[Any],
+    areas: list[Any],
+    labels: list[Any],
+    migration_id: str,
+) -> dict[str, Any]:
+    """Build a sensitive in-memory before-image; never persist or expose it.
+
+    This payload deliberately includes Config Entry data/options, which may
+    contain credentials. Callers must keep it local, never log or return it,
+    and must not mutate registries until a separate durable-write/read-back
+    verification step has succeeded.
+    """
+    if not migration_id.strip():
+        raise ValueError("migration_id must not be empty")
+
+    integration_entries = sorted(
+        (entry for entry in entries if entry.domain == DOMAIN),
+        key=lambda entry: entry.entry_id,
+    )
+    source_entry_ids = {entry.entry_id for entry in integration_entries}
+    source_entities = [
+        entity for entity in entities if entity.config_entry_id in source_entry_ids
+    ]
+    source_device_ids = {
+        entity.device_id for entity in source_entities if entity.device_id is not None
+    }
+    source_devices = sorted(
+        (device for device in devices if device.id in source_device_ids),
+        key=lambda device: device.id,
+    )
+    source_device_ids = {device.id for device in source_devices}
+    related_entities = sorted(
+        (
+            entity
+            for entity in entities
+            if entity.config_entry_id in source_entry_ids
+            or entity.device_id in source_device_ids
+        ),
+        key=lambda entity: entity.entity_id,
+    )
+
+    referenced_area_ids = {
+        area_id
+        for area_id in (
+            [getattr(entity, "area_id", None) for entity in related_entities]
+            + [getattr(device, "area_id", None) for device in source_devices]
+        )
+        if area_id is not None
+    }
+    referenced_label_ids = {
+        label_id
+        for record in related_entities + source_devices
+        for label_id in getattr(record, "labels", set())
+    }
+
+    payload = {
+        "schema_version": 1,
+        "migration_id": migration_id,
+        "sensitive": True,
+        "credentials_may_be_present": True,
+        "persisted": False,
+        "read_back_verified": False,
+        "mutation_performed": False,
+        "config_entries": [
+            {
+                "entry_id": entry.entry_id,
+                "domain": entry.domain,
+                "title": entry.title,
+                "unique_id": getattr(entry, "unique_id", None),
+                "source": getattr(entry, "source", None),
+                "version": getattr(entry, "version", None),
+                "minor_version": getattr(entry, "minor_version", None),
+                "data": _backup_json_copy(entry.data),
+                "options": _backup_json_copy(getattr(entry, "options", {})),
+                "disabled_by": (
+                    entry.disabled_by.value
+                    if getattr(entry, "disabled_by", None) is not None
+                    else None
+                ),
+                "pref_disable_new_entities": getattr(
+                    entry, "pref_disable_new_entities", False
+                ),
+                "pref_disable_polling": getattr(entry, "pref_disable_polling", False),
+            }
+            for entry in integration_entries
+        ],
+        "devices": [
+            {
+                field: _backup_json_copy(getattr(device, field, None))
+                for field in (
+                    "id",
+                    "config_entries",
+                    "config_subentries",
+                    "identifiers",
+                    "connections",
+                    "name",
+                    "name_by_user",
+                    "area_id",
+                    "disabled_by",
+                    "manufacturer",
+                    "model",
+                    "sw_version",
+                    "hw_version",
+                    "serial_number",
+                    "via_device_id",
+                    "entry_type",
+                    "configuration_url",
+                    "primary_config_entry",
+                    "labels",
+                )
+            }
+            for device in source_devices
+        ],
+        "entities": [
+            {
+                field: _backup_json_copy(getattr(entity, field, None))
+                for field in (
+                    "entity_id",
+                    "unique_id",
+                    "platform",
+                    "domain",
+                    "config_entry_id",
+                    "config_subentry_id",
+                    "device_id",
+                    "disabled_by",
+                    "area_id",
+                    "name",
+                    "original_name",
+                    "icon",
+                    "original_icon",
+                    "entity_category",
+                    "has_entity_name",
+                    "translation_key",
+                    "labels",
+                    "options",
+                    "categories",
+                )
+            }
+            for entity in related_entities
+        ],
+        "areas": [
+            _backup_json_copy(area)
+            for area in sorted(
+                areas,
+                key=lambda item: getattr(item, "id", ""),
+            )
+            if getattr(area, "id", None) in referenced_area_ids
+        ],
+        "labels": [
+            _backup_json_copy(label)
+            for label in sorted(
+                labels,
+                key=lambda item: getattr(item, "label_id", getattr(item, "id", "")),
+            )
+            if getattr(label, "label_id", getattr(label, "id", None))
+            in referenced_label_ids
+        ],
+    }
+    # Validate the entire object now, before any caller can treat it as a
+    # complete backup candidate. This still does not make it durable.
+    return _backup_json_copy(payload)
 
 
 def build_migration_inventory(
