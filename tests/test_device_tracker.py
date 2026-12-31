@@ -92,8 +92,8 @@ async def test_two_aps_create_one_client_device_and_three_trackers(hass) -> None
     assert len(trackers) == 3
     assert all(item.state == STATE_HOME for item in trackers)
 
-    device = dr.async_get(hass).async_get_device_by_connection(
-        (dr.CONNECTION_NETWORK_MAC, "02:00:00:00:00:01"), entry.entry_id
+    device = dr.async_get(hass).async_get_device(
+        connections={(dr.CONNECTION_NETWORK_MAC, "02:00:00:00:00:01")}
     )
     assert device is not None
     assert device.name == "Client 02:00:00:00:00:01"
