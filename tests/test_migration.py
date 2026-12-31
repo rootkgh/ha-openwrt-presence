@@ -120,3 +120,46 @@ def test_inventory_blocks_global_tracker_unique_id_collision():
 
     assert report["status"] == "blocked"
     assert "global_tracker_unique_id_collision" in report["blocked_reasons"]
+
+
+def test_inventory_groups_same_client_across_observers_for_review():
+    first = _entity("device_tracker.ap1_phone", "entry-a", "device-ap1")
+    second = _entity("device_tracker.ap2_phone", "entry-b", "device-ap2")
+    second.unique_id = "entry-b_mac:02:00:00:00:00:01"
+    report = build_migration_inventory(
+        [_entry("entry-a", "observer-a"), _entry("entry-b", "observer-b")],
+        [
+            _device("device-ap1", {"entry-a"}),
+            _device("device-ap2", {"entry-b"}),
+        ],
+        [first, second],
+    )
+
+    assert report["status"] == "review_required"
+    assert report["clients"] == [
+        {
+            "mac": "02:00:00:00:00:01",
+            "entity_ids": [
+                "device_tracker.ap1_phone",
+                "device_tracker.ap2_phone",
+            ],
+            "source_device_ids": ["device-ap1", "device-ap2"],
+            "source_entry_ids": ["entry-a", "entry-b"],
+            "areas": [],
+            "requires_device_metadata_review": True,
+        }
+    ]
+
+
+def test_inventory_blocks_one_device_assigned_to_multiple_client_macs():
+    first = _entity("device_tracker.phone", "entry-a", "device-a")
+    second = _entity("device_tracker.tablet", "entry-a", "device-a")
+    second.unique_id = "entry-a_mac:02:00:00:00:00:02"
+    report = build_migration_inventory(
+        [_entry("entry-a", "observer-a")],
+        [_device("device-a", {"entry-a"})],
+        [first, second],
+    )
+
+    assert report["status"] == "blocked"
+    assert "device_shared_by_multiple_clients" in report["blocked_reasons"]
