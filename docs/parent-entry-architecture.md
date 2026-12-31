@@ -269,3 +269,27 @@ or implement restoration. No registry mutation may begin based on this
 payload alone. A later step must choose and test a local-only storage method,
 verify restrictive access controls and read-back integrity, and prove restore
 from a separately isolated Home Assistant instance before any live migration.
+
+
+
+### Secure backup persistence primitive (implemented; not wired to migration)
+
+The internal `persist_secure_migration_backup_payload` helper now writes a
+complete sensitive payload beneath
+`<HA config>/openwrt_presence_backups/`. It rejects incomplete payloads and
+unsafe migration IDs, creates the directory with mode `0700`, and stores the
+backup with mode `0600`. It writes and fsyncs a temporary file, atomically
+links it into its final name without overwriting an existing backup, fsyncs
+the directory, then reads the file back and verifies both SHA-256 and parsed
+content equality. On verification failure it removes the newly committed
+file. Its return value contains only path and integrity metadata, never the
+payload or credential values.
+
+This is filesystem access control, not encryption: Config Entry secrets remain
+plaintext on disk and are protected by the Home Assistant host's filesystem
+permissions. The helper is not exposed as an HA service and is not yet called
+by the migration workflow. No live backup has been created, no registry has
+been changed, and no migration can proceed from this helper alone. Before
+wiring it into migration, tests must cover failure cleanup and symlink/path
+handling, and restoration must be validated in an isolated Home Assistant
+instance. Backup retention and explicit cleanup also remain unimplemented.
