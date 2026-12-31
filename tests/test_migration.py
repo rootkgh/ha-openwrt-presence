@@ -564,6 +564,7 @@ def test_secure_backup_payload_captures_sensitive_config_and_registry_context():
     device.labels = {"family"}
     entity = _entity("device_tracker.phone", "entry-a", "device-a")
     entity.name = "Family phone"
+    entity.area_id = "living-room"
     entity.labels = {"mobile"}
     foreign = _entity("sensor.foreign_context", "another-entry", "device-a", platform="other")
     area = SimpleNamespace(id="living-room", name="Living room", picture=None, aliases={"lounge"}, floor_id="ground", labels={"family"})
@@ -575,6 +576,10 @@ def test_secure_backup_payload_captures_sensitive_config_and_registry_context():
 
     assert payload["sensitive"] is True
     assert payload["credentials_may_be_present"] is True
+    assert payload["complete"] is True
+    assert payload["missing_device_ids"] == []
+    assert payload["missing_area_ids"] == []
+    assert payload["missing_label_ids"] == []
     assert payload["persisted"] is False
     assert payload["read_back_verified"] is False
     assert payload["mutation_performed"] is False
@@ -606,3 +611,21 @@ def test_secure_backup_payload_requires_migration_id():
         assert "migration_id must not be empty" in str(err)
     else:
         raise AssertionError("empty migration IDs must be rejected")
+
+
+
+def test_secure_backup_payload_marks_unresolved_registry_references_incomplete():
+    entity = _entity("device_tracker.phone", "entry-a", "missing-device")
+    entity.area_id = "missing-area"
+    entity.labels = {"missing-label"}
+
+    payload = build_secure_migration_backup_payload(
+        [_entry("entry-a", "observer-a")], [], [entity], [], [], "backup-incomplete-001"
+    )
+
+    assert payload["complete"] is False
+    assert payload["missing_device_ids"] == ["missing-device"]
+    assert payload["missing_area_ids"] == ["missing-area"]
+    assert payload["missing_label_ids"] == ["missing-label"]
+    assert payload["persisted"] is False
+    assert payload["mutation_performed"] is False
