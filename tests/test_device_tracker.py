@@ -48,6 +48,9 @@ async def test_literal_state_mapping_and_namespaced_identity(hass) -> None:
 
     assert tracker.unique_id == f"{AGENT_ID}_{CLIENT_ID}"
     assert tracker.name == f"AP {AGENT_ID[:8].lower()} · 02:00:00:00:00:01"
+    assert tracker.suggested_object_id == (
+        f"client_02_00_00_00_00_01_ap_{AGENT_ID[:8].lower()}"
+    )
     assert tracker.is_connected is True
     assert tracker.available
     assert tracker.mac_address == "02:00:00:00:00:01"
@@ -174,6 +177,11 @@ async def test_config_entry_creates_push_tracker_and_unloads(hass) -> None:
     )
     global_entity_id = global_entry.entity_id
     assert hass.states.get(global_entity_id).state == STATE_HOME
+    global_entity = next(
+        entity for entity in hass.data["entity_components"]["device_tracker"].entities
+        if getattr(entity, "unique_id", None) == f"global_{CLIENT_ID}"
+    )
+    assert global_entity.suggested_object_id == "client_02_00_00_00_00_01_global_presence"
     device = dr.async_get(hass).async_get_device(
         connections={(dr.CONNECTION_NETWORK_MAC, "02:00:00:00:00:01")}
     )
