@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from homeassistant.components.device_tracker.entity import ScannerEntity
+from homeassistant.components.device_tracker import SourceType
+from homeassistant.components.device_tracker.entity import BaseScannerEntity
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
@@ -61,11 +62,12 @@ def _registered_client_ids(
     }
 
 
-class OpenWrtClientTracker(ScannerEntity):
+class OpenWrtClientTracker(BaseScannerEntity):
     """Represent one AP's observation or the global aggregate for a client."""
 
     _attr_has_entity_name = True
     _attr_should_poll = False
+    _attr_source_type = SourceType.ROUTER
 
     def __init__(
         self,
