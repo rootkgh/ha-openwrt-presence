@@ -189,3 +189,44 @@ backup and not permission to migrate.
 The plan remains read-only. It does not create a parent entry, reassign device
 or entity ownership, rename entities, merge devices, or remove legacy entries.
 
+### Reversible migration preflight (implemented; execution not implemented)
+
+The read-only inventory fingerprint now includes the source entities' ownership
+and user-facing registry metadata, plus source device identifiers, connections,
+entry/subentry associations, and attached entity IDs. The fingerprint is
+intended to detect a changed source registry between review and a future
+migration attempt.
+
+The pure helper build_migration_preflight(inventory, reviewed_fingerprint)
+checks that the reviewed fingerprint still matches, the inventory is not
+globally blocked, and no client merge plan is blocked. It returns a
+preflight-only result with an explicit list of required safeguards. A
+conflicting device name, area, disabled state, or hardware metadata therefore
+requires a manual choice before that client can proceed; it is never silently
+selected or overwritten.
+
+The future transactional implementation must follow this sequence:
+
+1. Rebuild the inventory immediately before any write and compare its
+   fingerprint with the reviewed fingerprint. Abort on any difference.
+2. Create a complete backup of the relevant Config Entry, Device Registry,
+   Entity Registry, and related area/label references. Verify that the backup
+   can be read back before proceeding.
+3. Persist a migration journal with a unique migration ID, schema version,
+   source fingerprint, intended target IDs, exact before-images, and a
+   pending status before the first registry mutation.
+4. Apply one idempotent change at a time. After each change, read the
+   registry back and verify the expected state before marking that journal
+   step complete.
+5. On any exception or mismatch, stop immediately and restore completed
+   steps in reverse order from their exact before-images. Verify the restored
+   registry against the backup fingerprint and leave legacy entries intact.
+6. Keep the journal and backup until the parent entry, all observers, client
+   entities, and aggregate states have passed runtime verification. Cleanup
+   is a separate operation requiring explicit confirmation.
+
+No registry-write, backup, rollback, or cleanup operation is implemented by
+this preflight helper. It is a safety contract and testable decision gate,
+not an executable migration command. The live Home Assistant installation
+remains untouched.
+\n
