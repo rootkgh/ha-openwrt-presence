@@ -406,7 +406,9 @@ async def test_hostname_from_primary_observer_updates_all_ap_names(hass) -> None
     assert hass.states.get(global_entity_id).attributes["friendly_name"] == (
         "Old-Device-Name Global Presence"
     )
-    assert registry.async_get(global_entity_id).name == "Old-Device-Name Global Presence"
+    assert (
+        registry.async_get(global_entity_id).name == "Old-Device-Name Global Presence"
+    )
 
     secondary.update_client(parse_client(client("present")), sequence=6)
     await hass.async_block_till_done()
@@ -427,7 +429,9 @@ async def test_hostname_from_primary_observer_updates_all_ap_names(hass) -> None
     assert hass.states.get(global_entity_id).attributes["friendly_name"] == (
         "02:00:00:00:00:01 Global Presence"
     )
-    assert registry.async_get(global_entity_id).name == "02:00:00:00:00:01 Global Presence"
+    assert (
+        registry.async_get(global_entity_id).name == "02:00:00:00:00:01 Global Presence"
+    )
     assert registry.async_get(ap1_entity_id).name == "02:00:00:00:00:01 W1700K Presence"
     assert registry.async_get(ap2_entity_id).name == "02:00:00:00:00:01 BE5000 Presence"
 
