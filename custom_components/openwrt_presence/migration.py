@@ -330,6 +330,12 @@ def build_migration_inventory(
                 "sw_version": getattr(device, "sw_version", None),
                 "hw_version": getattr(device, "hw_version", None),
                 "labels": sorted(getattr(device, "labels", set())),
+                "identifiers": sorted(
+                    [list(value) for value in getattr(device, "identifiers", set())]
+                ),
+                "connections": sorted(
+                    [list(value) for value in getattr(device, "connections", set())]
+                ),
                 "config_entry_ids": sorted(device.config_entries),
                 "config_subentry_ids": sorted(
                     getattr(device, "config_subentries", {}).keys()
@@ -365,6 +371,11 @@ def build_migration_inventory(
                 item.disabled_by.value if item.disabled_by is not None else None
             ),
             "area_id": item.area_id,
+            "name": getattr(item, "name", None),
+            "original_name": getattr(item, "original_name", None),
+            "icon": getattr(item, "icon", None),
+            "original_icon": getattr(item, "original_icon", None),
+            "labels": sorted(getattr(item, "labels", set())),
         }
         for item in sorted(source_entities, key=lambda item: item.entity_id)
     ]
