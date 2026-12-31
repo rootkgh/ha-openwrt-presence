@@ -105,14 +105,6 @@ def async_migrate_legacy_registries(
     # applying any changes. Unknown legacy entities are not silently orphaned.
     entity_moves: list[tuple[er.RegistryEntry, str | None, str | None]] = []
     device_by_id = {device.id: device for device in legacy_devices}
-    for registry_entry in er.async_entries_for_config_entry(
-        entity_registry, next(iter(legacy_ids))
-    ):
-        # Entries from the first legacy config entry are handled below together
-        # with all other legacy entries.
-        del registry_entry
-        break
-
     for entry_id in legacy_ids:
         for registry_entry in er.async_entries_for_config_entry(
             entity_registry, entry_id
