@@ -294,6 +294,7 @@ def test_inventory_reports_conflicting_client_device_metadata():
         "area_id",
         "manufacturer",
         "model",
+        "labels",
     ]
     assert client["source_device_metadata"][0]["labels"] == ["family"]
     assert client["source_device_metadata"][1]["labels"] == ["mobile"]
@@ -501,4 +502,31 @@ def test_journal_proposal_stays_blocked_for_stale_snapshot():
     assert journal["persisted"] is False
     assert journal["mutation_performed"] is False
     assert journal["steps"][0]["status"] == "not_started"
+\n
+
+def test_preflight_blocks_when_there_are_no_legacy_entries():
+    inventory = build_migration_inventory([], [], [])
+
+    preflight = build_migration_preflight(inventory, inventory["snapshot_fingerprint"])
+
+    assert preflight["ready_for_execution"] is False
+    assert "no_legacy_entries_to_migrate" in preflight["blocked_reasons"]
+
+
+def test_inventory_detects_conflicting_device_names():
+    first = _device("device-ap1", {"entry-a"})
+    second = _device("device-ap2", {"entry-b"})
+    second.name = "Bedroom phone"
+    first_entity = _entity("device_tracker.ap1_phone", "entry-a", "device-ap1")
+    second_entity = _entity("device_tracker.ap2_phone", "entry-b", "device-ap2")
+    second_entity.unique_id = "entry-b_mac:02:00:00:00:00:01"
+
+    report = build_migration_inventory(
+        [_entry("entry-a", "observer-a"), _entry("entry-b", "observer-b")],
+        [first, second],
+        [first_entity, second_entity],
+    )
+
+    assert "name" in report["clients"][0]["conflicting_device_metadata_fields"]
+    assert report["merge_plan"][0]["status"] == "blocked"
 \n
