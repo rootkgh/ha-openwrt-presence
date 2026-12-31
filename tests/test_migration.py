@@ -471,10 +471,17 @@ def test_snapshot_fingerprint_changes_when_registry_ownership_or_metadata_change
 
 
 def test_journal_proposal_contains_before_image_but_is_not_persisted():
+    entity = _entity("device_tracker.phone", "entry-a", "device-a")
+    entity.name = "Family phone"
+    entity.icon = "mdi:cellphone"
+    entity.labels = {"family"}
+    device = _device("device-a", {"entry-a"})
+    device.identifiers = {("openwrt_presence", "client-01")}
+    device.connections = {("mac", "02:00:00:00:00:01")}
     inventory = build_migration_inventory(
         [_entry("entry-a", "observer-a")],
-        [_device("device-a", {"entry-a"})],
-        [_entity("device_tracker.phone", "entry-a", "device-a")],
+        [device],
+        [entity],
     )
 
     journal = build_migration_journal_proposal(
@@ -487,6 +494,15 @@ def test_journal_proposal_contains_before_image_but_is_not_persisted():
     assert journal["persisted"] is False
     assert journal["mutation_performed"] is False
     assert journal["before_image"]["entities"][0]["entity_id"] == "device_tracker.phone"
+    assert journal["before_image"]["entities"][0]["name"] == "Family phone"
+    assert journal["before_image"]["entities"][0]["icon"] == "mdi:cellphone"
+    assert journal["before_image"]["entities"][0]["labels"] == ["family"]
+    assert journal["before_image"]["devices"][0]["identifiers"] == [
+        ["openwrt_presence", "client-01"]
+    ]
+    assert journal["before_image"]["devices"][0]["connections"] == [
+        ["mac", "02:00:00:00:00:01"]
+    ]
     assert journal["steps"][0]["status"] == "not_started"
     assert journal["rollback"]["required"] is True
     assert journal["rollback"]["verified"] is False
