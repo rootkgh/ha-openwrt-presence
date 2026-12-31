@@ -73,9 +73,9 @@ async def async_setup_entry(
 
         store = ObserverStore()
 
-        async def async_auth_failed() -> None:
-            """Mark authentication failure through the observer's availability."""
-            store.set_available(False)
+        async def async_auth_failed(target_store: ObserverStore = store) -> None:
+            """Mark this observer unavailable after authentication failure."""
+            target_store.set_available(False)
 
         manager = ConnectionManager(
             hass,
