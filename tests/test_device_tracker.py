@@ -261,11 +261,11 @@ async def test_legacy_entry_recovers_registered_mac_clients_when_offline(hass) -
 
     assert _legacy_registered_client_ids(hass, entry) == {"mac:02:00:00:00:00:01"}
 
-
     tracker = LegacyOpenWrtClientTracker(
         entry, ObserverStore(), "mac:02:00:00:00:00:01"
     )
     assert tracker.unique_id == f"{AGENT_ID}_mac:02:00:00:00:00:01"
+
 
 async def test_legacy_entity_id_cleanup_preserves_user_registry_metadata(hass) -> None:
     """The legacy generated-ID cleanup must not reset user customizations."""
