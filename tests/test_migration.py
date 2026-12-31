@@ -262,6 +262,7 @@ def test_inventory_captures_user_metadata_needed_for_preservation():
     assert report["devices"][0]["model"] == "Phone X"
     assert report["devices"][0]["labels"] == ["personal"]
 
+
 def test_inventory_reports_conflicting_client_device_metadata():
     first = _device("device-ap1", {"entry-a"})
     first.name_by_user = "Living room phone"
@@ -303,6 +304,7 @@ def test_inventory_reports_conflicting_client_device_metadata():
     assert client["source_device_metadata"][0]["labels"] == ["family"]
     assert client["source_device_metadata"][1]["labels"] == ["mobile"]
 
+
 def test_inventory_blocks_orphaned_integration_entities():
     orphan = _entity(
         "device_tracker.orphan",
@@ -325,6 +327,7 @@ def test_inventory_blocks_orphaned_integration_entities():
             "device_id": "device-orphan",
         }
     ]
+
 
 def test_merge_plan_preserves_tracker_ids_and_moves_ownership_to_parent():
     first = _entity("device_tracker.ap1_phone", "entry-a", "device-ap1")
@@ -395,6 +398,7 @@ def test_inventory_snapshot_fingerprint_is_deterministic():
     assert first["snapshot_fingerprint"] == second["snapshot_fingerprint"]
     assert len(first["snapshot_fingerprint"]) == 64
 
+
 def test_preflight_requires_reviewed_current_snapshot_and_lists_safeguards():
     inventory = build_migration_inventory(
         [_entry("entry-a", "observer-a")],
@@ -453,7 +457,6 @@ def test_preflight_blocks_client_metadata_conflict():
     assert "client_merge_blocked" in preflight["blocked_reasons"]
 
 
-
 def test_snapshot_fingerprint_changes_when_registry_ownership_or_metadata_changes():
     entity = _entity("device_tracker.phone", "entry-a", "device-a")
     device = _device("device-a", {"entry-a"})
@@ -467,7 +470,6 @@ def test_snapshot_fingerprint_changes_when_registry_ownership_or_metadata_change
 
     assert before != after_entity_change
     assert after_entity_change != after_ownership_change
-
 
 
 def test_journal_proposal_contains_before_image_but_is_not_persisted():
@@ -524,7 +526,6 @@ def test_journal_proposal_stays_blocked_for_stale_snapshot():
     assert journal["persisted"] is False
     assert journal["mutation_performed"] is False
     assert journal["steps"][0]["status"] == "not_started"
-
 
 
 def test_preflight_blocks_when_there_are_no_legacy_entries():
