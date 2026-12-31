@@ -40,14 +40,14 @@ def aggregate_presence(
     ):
         return AggregatePresence(available=True, is_connected=True)
 
-    if len(available_stores) != len(stores):
-        return AggregatePresence(available=False, is_connected=None)
-
     if any(
         (client := store.clients.get(client_id)) is not None
         and client.state == "unknown"
         for store in available_stores
     ):
         return AggregatePresence(available=True, is_connected=None)
+
+    if not available_stores or len(available_stores) != len(stores):
+        return AggregatePresence(available=False, is_connected=None)
 
     return AggregatePresence(available=True, is_connected=False)
