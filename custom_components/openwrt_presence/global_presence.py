@@ -131,7 +131,7 @@ class GlobalPresenceCoordinator:
             self._owner = next(iter(self.add_callbacks), None)
             if self._owner is not None:
                 device_registry = dr.async_get(self.hass)
-                for device in tuple(device_registry.devices):
+                for device in tuple(device_registry.devices.values()):
                     if (
                         device.config_entry_id == entry_id
                         and any(
