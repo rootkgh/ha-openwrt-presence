@@ -151,3 +151,17 @@ block the report. A non-blocked report is still marked
 This is currently an internal read-only implementation with automated unit
 tests. A user-facing Home Assistant service/UI entry point and live-instance
 validation are still outstanding; do not attempt to run or install it yet.
+
+
+### Running the read-only preview (after a validated test installation)
+
+The integration exposes the Home Assistant service
+`openwrt_presence.migration_preview`. In Developer Tools → Actions, call
+that action with no fields and enable response data. The returned object is a
+read-only inventory. A `blocked` result means no migration should be planned;
+`review_required` means the inventory still requires manual review and is
+not approval to migrate. This preview service does not change config entries,
+devices, entities, or registry ownership.
+
+Do not run this action against the live installation until a separate test
+instance has validated the service against the exact Home Assistant release.
