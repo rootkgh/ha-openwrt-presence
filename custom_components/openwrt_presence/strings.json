@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Connect to an OpenWrt Presence Agent",
-        "description": "Enter the local observer API connection details.",
+        "description": "Enter the local observer API connection details. The first observer creates the parent integration entry.",
         "data": {
           "host": "Host",
           "port": "Port",
@@ -16,16 +16,12 @@
       "confirm": {
         "title": "Add {name}",
         "description": "Enter the bearer token for the discovered observer.",
-        "data": {
-          "token": "Bearer token"
-        }
+        "data": { "token": "Bearer token" }
       },
       "reauth_confirm": {
         "title": "Reauthenticate OpenWrt Presence",
         "description": "The observer rejected its stored bearer token. Enter the replacement token.",
-        "data": {
-          "token": "Bearer token"
-        }
+        "data": { "token": "Bearer token" }
       },
       "reconfigure": {
         "title": "Reconfigure OpenWrt Presence",
@@ -49,11 +45,18 @@
       "unknown": "Unexpected error while connecting to the observer."
     },
     "abort": {
-      "already_configured": "This observer is already configured.",
+      "already_configured": "This observer or parent integration is already configured.",
       "invalid_discovery": "The discovery announcement did not include a valid observer identity.",
       "reauth_successful": "Reauthentication was successful.",
       "reconfigure_successful": "Reconfiguration was successful.",
       "unique_id_mismatch": "The connection details belong to a different observer."
+    },
+    "config_subentries": {
+      "observer": {
+        "entry_type": "OpenWrt observer",
+        "title": "Add observer",
+        "description": "Add another independent OpenWrt Presence observer."
+      }
     }
   },
   "options": {
@@ -61,9 +64,7 @@
       "init": {
         "title": "Tracker defaults",
         "description": "This setting affects only clients first observed after it is enabled. Existing entities keep their registry setting.",
-        "data": {
-          "enable_new_trackers": "Enable newly observed trackers by default"
-        }
+        "data": { "enable_new_trackers": "Enable newly observed trackers by default" }
       }
     }
   }

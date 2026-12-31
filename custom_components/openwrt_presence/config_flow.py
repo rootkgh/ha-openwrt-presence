@@ -42,6 +42,8 @@ from .const import (
 from .models import ProtocolError, UnsupportedObserverError
 
 CONF_ENABLE_NEW_TRACKERS = "enable_new_trackers"
+CONF_PARENT_ENTRY_UNIQUE_ID = "openwrt_presence_parent"
+SUBENTRY_TYPE_OBSERVER = "observer"
 
 
 def _schema(defaults: dict[str, Any]) -> vol.Schema:
@@ -180,10 +182,19 @@ class OpenWrtPresenceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             except Exception as err:  # noqa: BLE001
                 errors["base"] = _error_key(err)
             else:
-                await self.async_set_unique_id(agent_id)
+                await self.async_set_unique_id(CONF_PARENT_ENTRY_UNIQUE_ID)
                 self._abort_if_unique_id_configured()
                 return self.async_create_entry(
-                    title=f"OpenWrt observer {agent_id[:8]}", data=data
+                    title="OpenWrt Presence",
+                    data={},
+                    subentries=[
+                        {
+                            "subentry_type": SUBENTRY_TYPE_OBSERVER,
+                            "title": f"Observer {agent_id[:8]}",
+                            "data": data,
+                            "unique_id": agent_id,
+                        }
+                    ],
                 )
         defaults = user_input or self._discovery
         return self.async_show_form(
@@ -250,6 +261,14 @@ class OpenWrtPresenceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
+    @classmethod
+    @callback
+    def async_get_supported_subentry_types(
+        cls, config_entry: config_entries.ConfigEntry
+    ) -> dict[str, type[config_entries.ConfigSubentryFlow]]:
+        """Return independently managed observer subentry flows."""
+        return {SUBENTRY_TYPE_OBSERVER: OpenWrtPresenceObserverSubentryFlow}
+
     @staticmethod
     @callback
     def async_get_options_flow(
@@ -280,4 +299,39 @@ class OpenWrtPresenceOptionsFlow(config_entries.OptionsFlow):
                     ): BooleanSelector()
                 }
             ),
+        )
+
+
+
+class OpenWrtPresenceObserverSubentryFlow(config_entries.ConfigSubentryFlow):
+    """Add another independently managed observer to the parent entry."""
+
+    async def async_step_user(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.SubentryFlowResult:
+        """Validate and add an observer to the selected parent entry."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                data, agent_id = await _validate_input(self.hass, user_input)
+            except Exception as err:  # noqa: BLE001
+                errors["base"] = _error_key(err)
+            else:
+                entry = self.hass.config_entries.async_get_known_entry(
+                    self.handler[0]
+                )
+                if any(
+                    subentry.unique_id == agent_id
+                    for subentry in entry.subentries.values()
+                ):
+                    return self.async_abort(reason="already_configured")
+                return self.async_create_entry(
+                    title=f"Observer {agent_id[:8]}",
+                    data=data,
+                    unique_id=agent_id,
+                )
+        return self.async_show_form(
+            step_id="user",
+            data_schema=_schema(user_input or {}),
+            errors=errors,
         )
