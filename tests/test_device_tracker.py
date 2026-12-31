@@ -47,7 +47,7 @@ async def test_literal_state_mapping_and_namespaced_identity(hass) -> None:
     tracker.hass = hass
 
     assert tracker.unique_id == f"{AGENT_ID}_{CLIENT_ID}"
-    assert tracker.name == f"AP {AGENT_ID[:8].lower()}"
+    assert tracker.name == f"AP {AGENT_ID[:8].lower()} · 02:00:00:00:00:01"
     assert tracker.is_connected is True
     assert tracker.available
     assert tracker.mac_address == "02:00:00:00:00:01"
