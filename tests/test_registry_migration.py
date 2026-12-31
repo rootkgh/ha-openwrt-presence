@@ -24,6 +24,8 @@ def _device(device_id, *, identifier=None, mac=None, config_entry_id="legacy-a")
         connections=connections,
         config_entry_id=config_entry_id,
         labels=set(),
+        name_by_user=None,
+        area_id=None,
     )
 
 
@@ -46,17 +48,50 @@ def test_migration_moves_observers_and_merges_same_mac_clients(hass):
     devices = [observer_a, observer_b, client_a, client_b]
 
     entries = [
-        _entity("sensor.observer_a_status", f"{AGENT_A}_observer_status", "observer-a", "legacy-a"),
-        _entity("sensor.observer_b_status", f"{AGENT_B}_observer_status", "observer-b", "legacy-b"),
-        _entity("device_tracker.client_ap_a", f"{AGENT_A}_mac:{MAC}", "client-a", "legacy-a"),
-        _entity("device_tracker.client_ap_b", f"{AGENT_B}_mac:{MAC}", "client-b", "legacy-b"),
-        _entity("device_tracker.client_global", f"global_mac:{MAC}", "client-a", "legacy-a"),
+        _entity(
+            "sensor.observer_a_status",
+            f"{AGENT_A}_observer_status",
+            "observer-a",
+            "legacy-a",
+        ),
+        _entity(
+            "sensor.observer_b_status",
+            f"{AGENT_B}_observer_status",
+            "observer-b",
+            "legacy-b",
+        ),
+        _entity(
+            "device_tracker.client_ap_a",
+            f"{AGENT_A}_mac:{MAC}",
+            "client-a",
+            "legacy-a",
+        ),
+        _entity(
+            "device_tracker.client_ap_b",
+            f"{AGENT_B}_mac:{MAC}",
+            "client-b",
+            "legacy-b",
+        ),
+        _entity(
+            "device_tracker.client_global",
+            f"global_mac:{MAC}",
+            "client-a",
+            "legacy-a",
+        ),
     ]
     device_registry = MagicMock()
     device_registry.async_get_device_by_connection.return_value = None
     entity_registry = MagicMock()
-    legacy_a = SimpleNamespace(entry_id="legacy-a", unique_id=AGENT_A, state=SimpleNamespace(value="not_loaded"))
-    legacy_b = SimpleNamespace(entry_id="legacy-b", unique_id=AGENT_B, state=SimpleNamespace(value="not_loaded"))
+    legacy_a = SimpleNamespace(
+        entry_id="legacy-a",
+        unique_id=AGENT_A,
+        state=SimpleNamespace(value="not_loaded"),
+    )
+    legacy_b = SimpleNamespace(
+        entry_id="legacy-b",
+        unique_id=AGENT_B,
+        state=SimpleNamespace(value="not_loaded"),
+    )
     parent = SimpleNamespace(entry_id="parent")
 
     with (
