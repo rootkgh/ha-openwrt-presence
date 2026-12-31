@@ -191,8 +191,6 @@ async def test_unreachable_observer_does_not_block_other_ap(hass) -> None:
         await hass.async_block_till_done()
 
     assert start.await_count == 2
-    status_values = {
-        state.state for state in hass.states.async_all("sensor")
-    }
+    status_values = {state.state for state in hass.states.async_all("sensor")}
     assert status_values == {"online", "offline"}
     assert await hass.config_entries.async_unload(entry.entry_id)
