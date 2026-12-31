@@ -45,6 +45,24 @@ def build_migration_inventory(
 
     if duplicate_observers:
         blocked_reasons.append("duplicate_observer_identity")
+    if legacy_entries and len(integration_entries) != len(legacy_entries):
+        blocked_reasons.append("parent_entry_already_exists")
+
+    source_entity_keys = {
+        (item.platform, item.unique_id) for item in source_entities
+    }
+    target_global_ids = {
+        f"global_mac:{item.unique_id.split('_mac:', 1)[1]}"
+        for item in source_entities
+        if "_mac:" in item.unique_id
+    }
+    if any(
+        item.platform == DOMAIN
+        and item.unique_id in target_global_ids
+        and (item.platform, item.unique_id) not in source_entity_keys
+        for item in entities
+    ):
+        blocked_reasons.append("global_tracker_unique_id_collision")
 
     missing_devices = sorted(source_device_ids - device_by_id.keys())
     if missing_devices:

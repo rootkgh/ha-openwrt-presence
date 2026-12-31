@@ -88,3 +88,40 @@ def test_inventory_blocks_devices_with_foreign_entities():
     assert report["status"] == "blocked"
     assert "device_contains_foreign_integration_entities" in report["blocked_reasons"]
     assert report["devices"][0]["foreign_entity_ids"] == ["sensor.foreign"]
+
+
+
+def test_inventory_blocks_existing_parent_entry_alongside_legacy_entries():
+    parent = SimpleNamespace(
+        domain="openwrt_presence",
+        entry_id="parent",
+        title="OpenWrt Presence",
+        data={},
+        subentries={"observer-1": object()},
+    )
+    report = build_migration_inventory(
+        [_entry("legacy", "observer-a"), parent],
+        [],
+        [],
+    )
+
+    assert report["status"] == "blocked"
+    assert "parent_entry_already_exists" in report["blocked_reasons"]
+
+
+def test_inventory_blocks_global_tracker_unique_id_collision():
+    legacy_entity = _entity(
+        "device_tracker.client", "legacy", "device-a"
+    )
+    existing_global = _entity(
+        "device_tracker.global_client", "parent", "device-a"
+    )
+    existing_global.unique_id = "global_mac:02:00:00:00:00:01"
+    report = build_migration_inventory(
+        [_entry("legacy", "observer-a")],
+        [_device("device-a", {"legacy"})],
+        [legacy_entity, existing_global],
+    )
+
+    assert report["status"] == "blocked"
+    assert "global_tracker_unique_id_collision" in report["blocked_reasons"]
