@@ -70,8 +70,7 @@
   "config_subentries": {
     "observer": {
       "title": "OpenWrt access point",
-      "description": "Add or update an OpenWrt Presence observer under this hub.",
-      "flow": {
+      "step": {
         "user": {
           "title": "Add an OpenWrt access point",
           "description": "Enter the local observer API connection details.",

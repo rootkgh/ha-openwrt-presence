@@ -164,9 +164,7 @@ def test_migration_rejects_loaded_legacy_entry_before_registry_changes(hass):
         ) as get_entities,
         pytest.raises(RuntimeError, match="must be unloaded"),
     ):
-        async_migrate_legacy_registries(
-            hass, parent, {AGENT_A: "subentry-a"}, [loaded]
-        )
+        async_migrate_legacy_registries(hass, parent, {AGENT_A: "subentry-a"}, [loaded])
 
     get_devices.assert_not_called()
     get_entities.assert_not_called()

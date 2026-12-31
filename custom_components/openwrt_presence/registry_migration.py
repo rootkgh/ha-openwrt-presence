@@ -60,9 +60,7 @@ def async_migrate_legacy_registries(
     legacy_devices = [
         device
         for entry_id in legacy_ids
-        for device in dr.async_entries_for_config_entry(
-            device_registry, entry_id
-        )
+        for device in dr.async_entries_for_config_entry(device_registry, entry_id)
     ]
     observer_device_subentries: dict[str, str] = {}
     client_devices: dict[str, list[dr.DeviceEntry]] = defaultdict(list)
@@ -99,7 +97,6 @@ def async_migrate_legacy_registries(
         canonical_clients[mac] = canonical
         duplicates = [device for device in candidates if device.id != canonical.id]
         duplicate_client_devices.extend(device.id for device in duplicates)
-
 
     # Verify every registered integration entity has a safe destination before
     # applying any changes. Unknown legacy entities are not silently orphaned.
@@ -169,9 +166,7 @@ def async_migrate_legacy_registries(
     # after preflight so a mapping error cannot leave a partially changed registry.
     for mac, canonical in canonical_clients.items():
         duplicates = [
-            device
-            for device in client_devices[mac]
-            if device.id != canonical.id
+            device for device in client_devices[mac] if device.id != canonical.id
         ]
         if duplicates:
             device_registry.async_update_device(

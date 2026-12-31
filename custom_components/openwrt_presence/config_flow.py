@@ -273,7 +273,6 @@ class OpenWrtPresenceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return OpenWrtPresenceOptionsFlow()
 
 
-
 class OpenWrtObserverSubentryFlow(ConfigSubentryFlow):
     """Add or reconfigure one OpenWrt AP under the parent integration entry."""
 
