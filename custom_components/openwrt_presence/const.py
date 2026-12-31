@@ -5,7 +5,10 @@ from typing import Final
 from homeassistant.const import Platform
 
 DOMAIN: Final = "openwrt_presence"
-PLATFORMS: Final = (Platform.DEVICE_TRACKER,)
+PLATFORMS: Final = (
+    Platform.DEVICE_TRACKER,
+    Platform.SENSOR,
+)
 
 CONF_TOKEN: Final = "token"
 CONF_USE_SSL: Final = "use_ssl"

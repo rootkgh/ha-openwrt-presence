@@ -44,7 +44,7 @@ cloud service, companion phone app, or additional BLE hardware.
   never a fabricated departure.
 - **Source-specific:** multiple observers can report the same client without
   silently merging their evidence.
-- **Configurable:** newly discovered source trackers are enabled by default and can be disabled through the integration options.
+- **Recorder-conscious:** newly discovered source trackers remain disabled by default and can be enabled through the integration options.
 
 ### How it compares
 
@@ -103,7 +103,7 @@ commit; see the [compatibility table](docs/protocol-compatibility.md).
 - applies valid presence-changing events immediately without polling or
   integration-side debounce;
 - recovers stream integrity from a new authoritative snapshot;
-- creates stable, source-specific client trackers, enabled by default unless changed in the integration options;
+- creates stable, source-specific client trackers that remain disabled by default unless enabled in the integration options;
 - creates one **Global Presence** tracker per MAC address across all configured
   OpenWrt observer entries, while retaining every source-specific tracker;
 - keeps a client globally present when any available observer reports it present,
@@ -114,12 +114,25 @@ commit; see the [compatibility table](docs/protocol-compatibility.md).
 
 ## Installation
 
-See the [installation guide](docs/installation.md) for the HACS
-custom-repository setup, manual installation, release ZIP contents, and
-upgrade/rollback guidance. This personal fork is not automatically listed in
-the HACS default store; add
-`https://github.com/rootkgh/ha-openwrt-presence` as an **Integration** custom
-repository.
+This personal fork is not automatically included in the HACS default store.
+Add it as a custom repository before installing:
+
+1. In Home Assistant, open **HACS → Integrations**.
+2. Open the top-right menu and select **Custom repositories**.
+3. Enter `https://github.com/rootkgh/ha-openwrt-presence`.
+4. Select **Integration** as the category and add the repository.
+5. Find **OpenWrt Presence** in HACS and download it.
+6. Restart Home Assistant.
+7. Add **OpenWrt Presence** under **Settings → Devices & services**.
+
+For manual installation, download the desired release ZIP, verify it against
+the accompanying `SHA256SUMS` file, and copy only
+`custom_components/openwrt_presence` into
+`/config/custom_components/openwrt_presence`. Restart Home Assistant and add
+the integration under **Settings → Devices & services**.
+
+See the [installation guide](docs/installation.md) for detailed HACS setup,
+manual installation, development checkout, upgrade, and rollback instructions.
 
 The observer must be reachable from Home Assistant. Its default API port is
 `8787`. Retrieve its bearer token on the router without pasting it into logs or
@@ -135,9 +148,9 @@ Do not put a scheme, path, or credentials in the host field.
 ## Enable the devices you want to track
 
 Every client found in the authoritative observer snapshot receives a stable
-entity-registry entry. Newly discovered source trackers are enabled by default;
+entity-registry entry. New source trackers remain disabled by default;
 use the integration option **Enable newly observed trackers by default** to
-change that default for future discoveries:
+enable future discoveries when desired:
 
 1. Open **Settings → Devices & services → Entities**.
 2. Filter by the **OpenWrt Presence** integration.
@@ -166,10 +179,17 @@ remove the individual router trackers.
   configured observer is unavailable or not loaded. This prevents a disconnected
   router from creating a false departure.
 
+Each configured router also has its own independent **Observe** device.
+Its diagnostic **Observer Status** sensor reports online/offline connectivity;
+the agent ID, version, capabilities, and latest stream sequence are available
+as sensor attributes. These Observe devices are separate from client devices.
+
 The Global Presence entity is enabled by default. Source-specific trackers keep
-their existing enablement choices. Global entities use the same MAC-address
-device in Home Assistant and remain a single entity when the observer that
-initially created them is unloaded while another configured observer remains.
+their existing enablement choices; existing source trackers disabled by the
+integration are not automatically enabled. AP-specific and Global Presence
+entities for the same MAC share one **Client** device in Home Assistant.
+Global entities remain a single entity when the observer that initially
+created them is unloaded while another configured observer remains.
 
 Home Assistant 2026.7 supports associating a connection tracker with a zone in
 the entity's settings. The default associated zone is Home.
