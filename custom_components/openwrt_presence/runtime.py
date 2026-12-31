@@ -28,6 +28,10 @@ class OpenWrtPresenceRuntimeData:
     """Runtime resources shared by one parent config entry."""
 
     observers: dict[str, ObserverRuntimeData]
+    legacy_store: ObserverStore | None = None
+    legacy_manager: ConnectionManager | None = None
+    legacy_client: ObserverClient | None = None
+    legacy_info: ObserverInfo | None = None
 
     @property
     def stores(self) -> dict[str, ObserverStore]:
