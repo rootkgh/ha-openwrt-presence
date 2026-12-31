@@ -119,15 +119,12 @@ class OpenWrtClientTracker(BaseScannerEntity):
         return None
 
     def _device_name(self) -> str:
-        """Name the shared device with both hostname and stable MAC."""
-        hostname = self._hostname()
-        return f"{hostname} ({self._mac})" if hostname else f"Client {self._mac}"
+        """Use the DHCP hostname or fall back to the MAC address."""
+        return self._hostname() or self._mac
 
     def _entity_name(self) -> str:
-        """Name AP/global trackers with hostname and MAC when available."""
-        hostname = self._hostname()
-        identity = f"{hostname}, {self._mac}" if hostname else self._mac
-        return f"{self._base_name} ({identity})"
+        """Return the AP/global label; Home Assistant prefixes the device name."""
+        return self._base_name
 
     @property
     def device_info(self) -> DeviceInfo:
