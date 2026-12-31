@@ -2,7 +2,11 @@
 
 from types import SimpleNamespace
 
-from custom_components.openwrt_presence.migration import (\n    build_migration_inventory,\n    build_migration_preflight,\n    build_migration_journal_proposal,\n)
+from custom_components.openwrt_presence.migration import (
+    build_migration_inventory,
+    build_migration_preflight,
+    build_migration_journal_proposal,
+)
 
 
 def _entry(entry_id: str, observer_id: str):
@@ -447,7 +451,8 @@ def test_preflight_blocks_client_metadata_conflict():
 
     assert preflight["ready_for_execution"] is False
     assert "client_merge_blocked" in preflight["blocked_reasons"]
-\n
+
+
 
 def test_snapshot_fingerprint_changes_when_registry_ownership_or_metadata_changes():
     entity = _entity("device_tracker.phone", "entry-a", "device-a")
@@ -462,7 +467,8 @@ def test_snapshot_fingerprint_changes_when_registry_ownership_or_metadata_change
 
     assert before != after_entity_change
     assert after_entity_change != after_ownership_change
-\n
+
+
 
 def test_journal_proposal_contains_before_image_but_is_not_persisted():
     inventory = build_migration_inventory(
@@ -502,7 +508,8 @@ def test_journal_proposal_stays_blocked_for_stale_snapshot():
     assert journal["persisted"] is False
     assert journal["mutation_performed"] is False
     assert journal["steps"][0]["status"] == "not_started"
-\n
+
+
 
 def test_preflight_blocks_when_there_are_no_legacy_entries():
     inventory = build_migration_inventory([], [], [])
@@ -529,4 +536,4 @@ def test_inventory_detects_conflicting_device_names():
 
     assert "name" in report["clients"][0]["conflicting_device_metadata_fields"]
     assert report["merge_plan"][0]["status"] == "blocked"
-\n
+
