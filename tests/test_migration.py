@@ -258,4 +258,43 @@ def test_inventory_captures_user_metadata_needed_for_preservation():
     assert report["devices"][0]["model"] == "Phone X"
     assert report["devices"][0]["labels"] == ["personal"]
 
+def test_inventory_reports_conflicting_client_device_metadata():
+    first = _device("device-ap1", {"entry-a"})
+    first.name_by_user = "Living room phone"
+    first.area_id = "living-room"
+    first.manufacturer = "Vendor A"
+    first.model = "Model A"
+    first.labels = {"family"}
+
+    second = _device("device-ap2", {"entry-b"})
+    second.name_by_user = "Bedroom phone"
+    second.area_id = "bedroom"
+    second.manufacturer = "Vendor B"
+    second.model = "Model B"
+    second.labels = {"mobile"}
+
+    first_entity = _entity(
+        "device_tracker.ap1_phone", "entry-a", "device-ap1"
+    )
+    second_entity = _entity(
+        "device_tracker.ap2_phone", "entry-b", "device-ap2"
+    )
+    second_entity.unique_id = "entry-b_mac:02:00:00:00:00:01"
+
+    report = build_migration_inventory(
+        [_entry("entry-a", "observer-a"), _entry("entry-b", "observer-b")],
+        [first, second],
+        [first_entity, second_entity],
+    )
+
+    client = report["clients"][0]
+    assert client["requires_device_metadata_review"] is True
+    assert client["conflicting_device_metadata_fields"] == [
+        "name_by_user",
+        "area_id",
+        "manufacturer",
+        "model",
+    ]
+    assert client["source_device_metadata"][0]["labels"] == ["family"]
+    assert client["source_device_metadata"][1]["labels"] == ["mobile"]
 
