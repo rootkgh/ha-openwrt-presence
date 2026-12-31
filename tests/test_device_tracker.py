@@ -126,16 +126,16 @@ async def test_parent_setup_creates_ap_and_global_trackers_on_one_client(
     ]
     assert len(tracker_entries) == 3
     assert {item.device_id for item in tracker_entries} == {device.id}
-    assert {
-        item.unique_id for item in tracker_entries
-    } == {
+    assert {item.unique_id for item in tracker_entries} == {
         f"{AGENT_ID}_{CLIENT_ID}",
         f"{SECOND_AGENT_ID}_{CLIENT_ID}",
         "global_mac:02:00:00:00:00:01",
     }
-    assert {
-        item.config_subentry_id for item in tracker_entries
-    } == {None, SUBENTRY_A, SUBENTRY_B}
+    assert {item.config_subentry_id for item in tracker_entries} == {
+        None,
+        SUBENTRY_A,
+        SUBENTRY_B,
+    }
     assert start.await_count == 2
 
 
@@ -169,9 +169,7 @@ async def test_global_presence_never_treats_offline_observer_as_absent(hass) -> 
     assert global_tracker.is_connected is True
     assert global_tracker.available
 
-    stores[SUBENTRY_A].update_client(
-        parse_client(client("absent")), 5
-    )
+    stores[SUBENTRY_A].update_client(parse_client(client("absent")), 5)
     stores[SUBENTRY_B].set_available(False)
     assert global_tracker.is_connected is None
     assert not global_tracker.available
@@ -193,10 +191,10 @@ async def test_new_trackers_remain_disabled_by_default(hass) -> None:
         observers={
             SUBENTRY_A: ObserverRuntimeData(
                 subentry=entry.subentries[SUBENTRY_A],
-                client=None,
-                manager=None,
+                client=cast(ObserverClient, None),
+                manager=cast(ConnectionManager, None),
                 store=store,
-                info=None,
+                info=cast(ObserverInfo, parse_info(info())),
             )
         }
     )
@@ -211,15 +209,18 @@ async def test_parent_entry_unloads_every_observer(hass) -> None:
     async def start_without_wait(self, *, wait_for_snapshot=True) -> None:
         return None
 
-    with patch(
-        "custom_components.openwrt_presence.ConnectionManager.async_start",
-        autospec=True,
-        side_effect=start_without_wait,
-    ), patch(
-        "custom_components.openwrt_presence.ConnectionManager.async_stop",
-        autospec=True,
-        new_callable=AsyncMock,
-    ) as stop:
+    with (
+        patch(
+            "custom_components.openwrt_presence.ConnectionManager.async_start",
+            autospec=True,
+            side_effect=start_without_wait,
+        ),
+        patch(
+            "custom_components.openwrt_presence.ConnectionManager.async_stop",
+            autospec=True,
+            new_callable=AsyncMock,
+        ) as stop,
+    ):
         assert await hass.config_entries.async_setup(entry.entry_id)
         assert await hass.config_entries.async_unload(entry.entry_id)
 

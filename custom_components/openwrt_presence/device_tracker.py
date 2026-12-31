@@ -46,9 +46,7 @@ async def async_setup_entry(
         add_client(client_id)
 
     for observer in runtime.observers.values():
-        entry.async_on_unload(
-            observer.store.subscribe_new_clients(async_client_added)
-        )
+        entry.async_on_unload(observer.store.subscribe_new_clients(async_client_added))
 
 
 @callback
@@ -91,9 +89,7 @@ class OpenWrtClientTracker(ScannerEntity):
         else:
             observer = entry.runtime_data.observers[subentry_id]
             self._attr_name = f"{observer.subentry.title} Presence"
-            self._attr_unique_id = (
-                f"{observer.info.agent_id}_mac:{self._mac.lower()}"
-            )
+            self._attr_unique_id = f"{observer.info.agent_id}_mac:{self._mac.lower()}"
             self._store = observer.store
             self._observer_name = observer.subentry.title
             self._attr_config_subentry_id = subentry_id
@@ -147,9 +143,7 @@ class OpenWrtClientTracker(ScannerEntity):
         if self._store is None:
             for observer in self._entry.runtime_data.observers.values():
                 self.async_on_remove(
-                    observer.store.subscribe_client(
-                        self._client_id, self._async_write
-                    )
+                    observer.store.subscribe_client(self._client_id, self._async_write)
                 )
                 self.async_on_remove(
                     observer.store.subscribe_availability(self._async_write)
@@ -158,9 +152,7 @@ class OpenWrtClientTracker(ScannerEntity):
             self.async_on_remove(
                 self._store.subscribe_client(self._client_id, self._async_write)
             )
-            self.async_on_remove(
-                self._store.subscribe_availability(self._async_write)
-            )
+            self.async_on_remove(self._store.subscribe_availability(self._async_write))
 
     @callback
     def _async_write(self) -> None:
