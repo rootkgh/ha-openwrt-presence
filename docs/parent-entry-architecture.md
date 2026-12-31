@@ -237,6 +237,14 @@ proposal. It includes the reviewed source fingerprint, registry before-images,
 ordered per-client steps, and a reverse-order rollback requirement. It refuses
 to mark the proposal prepared if preflight detects a stale fingerprint or any
 blocked client. The returned object explicitly states persisted=false and
-mutation_performed=false. It is not written to disk and cannot execute registry
-changes; durable journal storage and actual rollback remain unimplemented.
+mutation_performed=false. Its `backup` section also explicitly reports
+`status=not_created`, `complete=false`, and
+`config_entry_data_included=false`: the public, credential-free inventory is
+not a complete backup of connection settings or secrets. A future migration
+must create and verify a separate secure local backup of complete Config Entry
+data/options plus device/entity registry records and related area/label
+references before any mutation. Credentials must never be included in the
+preview response or logs. The proposal is not written to disk and cannot
+execute registry changes; durable journal storage and actual rollback remain
+unimplemented.
 \n
