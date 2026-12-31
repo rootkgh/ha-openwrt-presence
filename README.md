@@ -8,8 +8,8 @@
 already own.**
 
 OpenWrt Presence turns authenticated client observations from an OpenWrt router
-into native Home Assistant device trackers. Association changes travel over one
-persistent WebSocket connection: there is no Home Assistant polling interval,
+into native Home Assistant device trackers. Each configured AP sends association
+changes over its own persistent WebSocket connection: there is no Home Assistant polling interval,
 cloud service, companion phone app, or additional BLE hardware.
 
 > [!IMPORTANT]
