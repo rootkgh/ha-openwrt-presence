@@ -1,0 +1,133 @@
+"""Read-only inventory for a future legacy-entry migration."""
+
+from __future__ import annotations
+
+from collections import Counter
+from typing import Any
+
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+
+from .const import CONF_AGENT_ID, DOMAIN
+
+
+def build_migration_inventory(
+    entries: list[Any], devices: list[Any], entities: list[Any]
+) -> dict[str, Any]:
+    """Build a credential-free inventory; never mutate Home Assistant registries."""
+    integration_entries = [entry for entry in entries if entry.domain == DOMAIN]
+    legacy_entries = [
+        entry
+        for entry in integration_entries
+        if not getattr(entry, "subentries", {})
+    ]
+
+    observer_ids = [
+        entry.data.get(CONF_AGENT_ID)
+        for entry in legacy_entries
+        if entry.data.get(CONF_AGENT_ID)
+    ]
+    duplicate_observers = sorted(
+        observer_id
+        for observer_id, count in Counter(observer_ids).items()
+        if count > 1
+    )
+    source_entry_ids = {entry.entry_id for entry in legacy_entries}
+    source_entities = [
+        item for item in entities if item.config_entry_id in source_entry_ids
+    ]
+    source_device_ids = {
+        item.device_id for item in source_entities if item.device_id is not None
+    }
+    device_by_id = {item.id: item for item in devices}
+    blocked_reasons: list[str] = []
+
+    if duplicate_observers:
+        blocked_reasons.append("duplicate_observer_identity")
+
+    missing_devices = sorted(source_device_ids - device_by_id.keys())
+    if missing_devices:
+        blocked_reasons.append("missing_device_registry_record")
+
+    device_inventory: list[dict[str, Any]] = []
+    for device_id in sorted(source_device_ids & device_by_id.keys()):
+        device = device_by_id[device_id]
+        device_entities = [
+            item for item in entities if item.device_id == device_id
+        ]
+        foreign_entities = [
+            item
+            for item in device_entities
+            if item.platform != DOMAIN
+        ]
+        if foreign_entities:
+            blocked_reasons.append("device_contains_foreign_integration_entities")
+        device_inventory.append(
+            {
+                "device_id": device_id,
+                "name": device.name,
+                "area_id": device.area_id,
+                "config_entry_ids": sorted(device.config_entries),
+                "config_subentry_ids": sorted(
+                    getattr(device, "config_subentries", {}).keys()
+                ),
+                "entity_ids": sorted(item.entity_id for item in device_entities),
+                "foreign_entity_ids": sorted(
+                    item.entity_id for item in foreign_entities
+                ),
+            }
+        )
+
+    entry_inventory = [
+        {
+            "entry_id": entry.entry_id,
+            "title": entry.title,
+            "observer_id": entry.data.get(CONF_AGENT_ID),
+            "entity_count": sum(
+                item.config_entry_id == entry.entry_id for item in source_entities
+            ),
+        }
+        for entry in legacy_entries
+    ]
+    entity_inventory = [
+        {
+            "entity_id": item.entity_id,
+            "unique_id": item.unique_id,
+            "platform": item.platform,
+            "domain": item.domain,
+            "config_entry_id": item.config_entry_id,
+            "config_subentry_id": getattr(item, "config_subentry_id", None),
+            "device_id": item.device_id,
+            "disabled_by": (
+                item.disabled_by.value if item.disabled_by is not None else None
+            ),
+            "area_id": item.area_id,
+        }
+        for item in sorted(source_entities, key=lambda item: item.entity_id)
+    ]
+
+    return {
+        "mode": "read_only",
+        "status": "blocked" if blocked_reasons else "review_required",
+        "mutation_performed": False,
+        "legacy_entry_count": len(legacy_entries),
+        "parent_entry_count": len(integration_entries) - len(legacy_entries),
+        "entries": entry_inventory,
+        "entities": entity_inventory,
+        "devices": device_inventory,
+        "blocked_reasons": sorted(set(blocked_reasons)),
+        "warnings": [
+            "This inventory does not authorize migration or cleanup.",
+            "Entity IDs, unique IDs, areas, and disabled states require manual review.",
+            "Credentials and connection data are intentionally excluded.",
+        ],
+    }
+
+
+async def async_build_migration_inventory(hass: HomeAssistant) -> dict[str, Any]:
+    """Read current config, device, and entity registries without changing them."""
+    entries = hass.config_entries.async_entries(DOMAIN)
+    devices = list(dr.async_get(hass).devices.values())
+    entities = list(er.async_get(hass).entities.values())
+    return build_migration_inventory(entries, devices, entities)
