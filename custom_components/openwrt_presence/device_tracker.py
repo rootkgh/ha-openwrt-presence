@@ -112,6 +112,7 @@ class LegacyOpenWrtClientTracker(ScannerEntity):
         self._attr_mac_address = self._mac
         self._unique_id = f"{self._entry.unique_id}_{self._client_id}"
         self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, f"client_{self._mac.lower()}")},
             connections={(CONNECTION_NETWORK_MAC, self._mac)},
             name=f"Client {self._mac}",
         )
