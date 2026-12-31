@@ -20,7 +20,7 @@ cloud service, companion phone app, or additional BLE hardware.
 > architecture does not mean that router's wireless stack has been tested.
 >
 > If you try it, please
-> [share your experience](https://github.com/theoabw/ha-openwrt-presence/issues/new?template=compatibility.yml).
+> [share your experience](https://github.com/rootkgh/ha-openwrt-presence/issues/new?template=compatibility.yml).
 > Successful, partial, and unsuccessful results from real systems are all
 > valuable.
 
@@ -108,18 +108,22 @@ commit; see the [compatibility table](docs/protocol-compatibility.md).
 
 ## Installation
 
-Install it from HACS:
+### HACS (custom repository)
 
-1. In HACS, search for **OpenWrt Presence** and download the latest release.
-2. Restart Home Assistant.
-3. Add the integration under **Settings → Devices & services**.
+This fork is distributed through its own HACS custom repository:
 
-The integration is in the HACS default store, so there is no custom repository
-to add. If it does not appear, refresh the repository information in HACS. You
-can also add `https://github.com/theoabw/ha-openwrt-presence` as a custom
-repository with category **Integration**.
+1. Open **HACS → Integrations** and open the three-dot menu.
+2. Select **Custom repositories**.
+3. Add `https://github.com/rootkgh/ha-openwrt-presence` with category **Integration**.
+4. Search for **OpenWrt Presence**, open the entry from the `rootkgh/ha-openwrt-presence` repository, and download the release.
+5. Restart Home Assistant.
+6. Add the integration under **Settings → Devices & services**.
 
-For manual installation, copy `custom_components/openwrt_presence` into
+Do not select the similarly named upstream repository `theoabw/ha-openwrt-presence` when you intend to install this fork.
+
+### Manual installation
+
+Copy `custom_components/openwrt_presence` into
 `/config/custom_components/openwrt_presence`, restart Home Assistant, and add
 **OpenWrt Presence** under **Settings → Devices & services**.
 
@@ -250,7 +254,7 @@ Contributions are welcome. Particularly useful contributions include:
   is ready.
 
 Real-world experience is valuable even when nothing went wrong. The short
-[installation and compatibility report](https://github.com/theoabw/ha-openwrt-presence/issues/new?template=compatibility.yml)
+[installation and compatibility report](https://github.com/rootkgh/ha-openwrt-presence/issues/new?template=compatibility.yml)
 accepts successful, partial, and unsuccessful results; a brief note about what
 you tried is enough.
 
