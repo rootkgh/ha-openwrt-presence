@@ -133,3 +133,66 @@ async def test_options_enable_new_trackers(hass) -> None:
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options["enable_new_trackers"] is True
+
+
+async def test_observer_subentry_flow_adds_validated_ap(hass) -> None:
+    """A validated AP is added as a subentry of the parent hub entry."""
+    parent = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="openwrt-presence-hub",
+        data={},
+        title="OpenWrt Presence",
+    )
+    parent.add_to_hass(hass)
+    with patch(
+        "custom_components.openwrt_presence.config_flow._validate_input",
+        AsyncMock(return_value=(DATA, AGENT_ID)),
+    ):
+        result = await hass.config_entries.subentries.async_init(
+            (parent.entry_id, "observer"),
+            context={"source": config_entries.SOURCE_USER},
+        )
+        result = await hass.config_entries.subentries.async_configure(
+            result["flow_id"], INPUT
+        )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert len(parent.subentries) == 1
+    subentry = next(iter(parent.subentries.values()))
+    assert subentry.unique_id == AGENT_ID
+    assert subentry.data == DATA
+
+
+async def test_observer_subentry_flow_prevents_duplicate_agent(hass) -> None:
+    """The same observer cannot be added twice under one parent entry."""
+    parent = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="openwrt-presence-hub",
+        data={},
+        title="OpenWrt Presence",
+    )
+    parent.add_to_hass(hass)
+    with patch(
+        "custom_components.openwrt_presence.config_flow._validate_input",
+        AsyncMock(return_value=(DATA, AGENT_ID)),
+    ):
+        result = await hass.config_entries.subentries.async_init(
+            (parent.entry_id, "observer"),
+            context={"source": config_entries.SOURCE_USER},
+        )
+        result = await hass.config_entries.subentries.async_configure(
+            result["flow_id"], INPUT
+        )
+        assert result["type"] is FlowResultType.CREATE_ENTRY
+
+        result = await hass.config_entries.subentries.async_init(
+            (parent.entry_id, "observer"),
+            context={"source": config_entries.SOURCE_USER},
+        )
+        result = await hass.config_entries.subentries.async_configure(
+            result["flow_id"], INPUT
+        )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    assert len(parent.subentries) == 1
