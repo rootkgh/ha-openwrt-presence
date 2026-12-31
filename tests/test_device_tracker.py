@@ -94,11 +94,13 @@ async def test_two_aps_create_one_client_device_and_three_trackers(hass) -> None
 
     for index, observer in enumerate(entry.runtime_data.observers.values()):
         observer.store.update_client(
-            parse_client({
-                **client("present"),
-                "hostname": "Galaxy-S24" if index == 0 else "wrong-ap2-name",
-                "ip_address": "192.168.1.50" if index == 0 else "",
-            }),
+            parse_client(
+                {
+                    **client("present"),
+                    "hostname": "Galaxy-S24" if index == 0 else "wrong-ap2-name",
+                    "ip_address": "192.168.1.50" if index == 0 else "",
+                }
+            ),
             sequence=5,
         )
     await hass.async_block_till_done()
