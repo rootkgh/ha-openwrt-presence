@@ -131,10 +131,7 @@ async def test_two_aps_create_one_client_device_and_three_trackers(hass) -> None
     )
     global_state = hass.states.get(global_registry_entry.entity_id)
     assert global_state is not None
-    assert (
-        "Galaxy-S24 Global Presence"
-        == global_state.attributes["friendly_name"]
-    )
+    assert "Galaxy-S24 Global Presence" == global_state.attributes["friendly_name"]
 
     source_names = {
         hass.states.get(item.entity_id).attributes["friendly_name"]
