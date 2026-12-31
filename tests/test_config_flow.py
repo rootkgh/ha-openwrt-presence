@@ -151,7 +151,6 @@ async def test_duplicate_observer_subentry_is_rejected(hass) -> None:
     assert result["reason"] == "already_configured"
 
 
-
 async def test_zeroconf_discovery_joins_existing_parent(hass) -> None:
     """A newly discovered AP becomes a subentry of the existing parent."""
     from pytest_homeassistant_custom_component.common import MockConfigEntry
