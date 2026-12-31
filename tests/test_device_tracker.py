@@ -131,7 +131,7 @@ async def test_two_aps_create_one_client_device_and_three_trackers(hass) -> None
     )
     global_state = hass.states.get(global_registry_entry.entity_id)
     assert global_state is not None
-    assert "Global Presence (Galaxy-S24)" in global_state.attributes["friendly_name"]
+    assert "Galaxy-S24 Global Presence" == global_state.attributes["friendly_name"]
 
     source_names = {
         hass.states.get(item.entity_id).attributes["friendly_name"]
@@ -139,8 +139,8 @@ async def test_two_aps_create_one_client_device_and_three_trackers(hass) -> None
         if not item.unique_id.startswith("global_mac:")
     }
     assert source_names == {
-        "W1700K Presence (Galaxy-S24)",
-        "BE5000 Presence (Galaxy-S24)",
+        "Galaxy-S24 W1700K Presence",
+        "Galaxy-S24 BE5000 Presence",
     }
 
     assert await hass.config_entries.async_unload(entry.entry_id)
@@ -270,6 +270,6 @@ async def test_zeroconf_service_name_is_shortened_in_tracker(hass) -> None:
     state = hass.states.get(entity_id)
     assert state is not None
     assert state.attributes["friendly_name"] == (
-        "Client 02:00:00:00:00:01 AP 8a557fd2 Presence (02:00:00:00:00:01)"
+        "02:00:00:00:00:01 AP 8a557fd2 Presence"
     )
     assert await hass.config_entries.async_unload(entry.entry_id)
