@@ -24,7 +24,9 @@ async def async_setup_entry(
     """Create one client device per MAC and source/global trackers on it."""
     runtime = entry.runtime_data
     if runtime.legacy_store is not None:
-        _async_setup_legacy_trackers(hass, entry, async_add_entities, runtime.legacy_store)
+        _async_setup_legacy_trackers(
+            hass, entry, async_add_entities, runtime.legacy_store
+        )
         return
     stores = runtime.stores
     known = set().union(*(store.clients for store in stores.values()))

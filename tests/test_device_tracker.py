@@ -259,9 +259,9 @@ async def test_legacy_entry_recovers_registered_mac_clients_when_offline(hass) -
         config_entry=entry,
     )
 
-    assert _legacy_registered_client_ids(hass, entry) == {
-        "mac:02:00:00:00:00:01"
-    }
+    assert _legacy_registered_client_ids(hass, entry) == {"mac:02:00:00:00:00:01"}
 
-    tracker = LegacyOpenWrtClientTracker(entry, ObserverStore(), "mac:02:00:00:00:00:01")
+    tracker = LegacyOpenWrtClientTracker(
+        entry, ObserverStore(), "mac:02:00:00:00:00:01"
+    )
     assert tracker.unique_id == f"{AGENT_ID}_mac:02:00:00:00:00:01"
