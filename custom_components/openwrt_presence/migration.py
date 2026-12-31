@@ -423,3 +423,56 @@ def build_migration_preflight(
         ],
     }
 \n
+
+def build_migration_journal_proposal(
+    inventory: dict[str, Any],
+    reviewed_fingerprint: str,
+    migration_id: str,
+) -> dict[str, Any]:
+    """Build a journal proposal and before-image; do not persist or apply it."""
+    preflight = build_migration_preflight(inventory, reviewed_fingerprint)
+    if not migration_id.strip():
+        raise ValueError("migration_id must not be empty")
+
+    steps = []
+    for index, client_plan in enumerate(inventory.get("merge_plan", []), start=1):
+        steps.append(
+            {
+                "step_id": f"{migration_id}:client:{client_plan['client_mac']}",
+                "sequence": index,
+                "client_mac": client_plan["client_mac"],
+                "status": "not_started",
+                "planned_device_action": client_plan["device_action"],
+                "planned_entity_actions": client_plan["entity_actions"],
+                "verified_after_step": False,
+            }
+        )
+
+    return {
+        "schema_version": 1,
+        "migration_id": migration_id,
+        "status": "blocked" if not preflight["ready_for_execution"] else "prepared",
+        "persisted": False,
+        "mutation_performed": False,
+        "source_fingerprint": inventory.get("snapshot_fingerprint"),
+        "reviewed_fingerprint": reviewed_fingerprint or None,
+        "preflight": preflight,
+        "before_image": {
+            "entries": inventory.get("entries", []),
+            "devices": inventory.get("devices", []),
+            "entities": inventory.get("entities", []),
+            "orphaned_entities": inventory.get("orphaned_entities", []),
+        },
+        "steps": steps,
+        "rollback": {
+            "strategy": "restore_exact_before_image_in_reverse_step_order",
+            "required": True,
+            "verified": False,
+            "cleanup_allowed": False,
+        },
+        "notice": (
+            "Proposal only. This journal has not been persisted and no registry "
+            "or config entry has been changed."
+        ),
+    }
+\n
