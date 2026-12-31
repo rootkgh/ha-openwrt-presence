@@ -36,7 +36,7 @@ def _observer_data(agent_id: str, host: str) -> dict:
     }
 
 
-def _parent_entry(hass) -> MockConfigEntry:
+def _parent_entry(hass, *, first_title: str = "W1700K") -> MockConfigEntry:
     entry = MockConfigEntry(
         domain=DOMAIN,
         unique_id="openwrt_presence_parent",
@@ -46,7 +46,7 @@ def _parent_entry(hass) -> MockConfigEntry:
     )
     entry.add_to_hass(hass)
     for agent_id, host, title, subentry_id in (
-        (AGENT_ID, "router.local", "W1700K", "observer-one"),
+        (AGENT_ID, "router.local", first_title, "observer-one"),
         (SECOND_AGENT_ID, "be5000.local", "BE5000", "observer-two"),
     ):
         hass.config_entries.async_add_subentry(
@@ -131,8 +131,8 @@ async def test_two_aps_create_one_client_device_and_three_trackers(hass) -> None
         if not item.unique_id.startswith("global_mac:")
     }
     assert source_names == {
-        "W1700K Presence (02:00:00:00:00:01)",
-        "BE5000 Presence (02:00:00:00:00:01)",
+        "Client 02:00:00:00:00:01 W1700K Presence (02:00:00:00:00:01)",
+        "Client 02:00:00:00:00:01 BE5000 Presence (02:00:00:00:00:01)",
     }
 
     assert await hass.config_entries.async_unload(entry.entry_id)
