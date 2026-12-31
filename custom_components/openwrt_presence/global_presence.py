@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from typing import cast
 
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 
 from .const import DOMAIN
 from .store import ObserverStore
@@ -66,6 +66,60 @@ class GlobalPresenceCoordinator:
         # Notify existing global trackers after every observer registration.
         self._async_observer_changed()
 
+
+    @callback
+    def _client_device(self, client_id: str):
+        """Create or retrieve the canonical Client device under the owner entry."""
+        if self._owner is None:
+            return None
+        mac = client_id.removeprefix("mac:").upper()
+        return dr.async_get(self.hass).async_get_or_create(
+            config_entry_id=self._owner,
+            identifiers={(DOMAIN, f"client:{mac}")},
+            connections={(dr.CONNECTION_NETWORK_MAC, mac)},
+            name=f"Client {mac}",
+            manufacturer="OpenWrt Presence",
+            model="Network client",
+        )
+
+    @callback
+    def async_link_entity_to_client_device(
+        self, entity_id: str, client_id: str
+    ) -> None:
+        """Link an observer/global entity to the single MAC Client device."""
+        device = self._client_device(client_id)
+        if device is None:
+            return
+        registry = er.async_get(self.hass)
+        entity = registry.async_get(entity_id)
+        if entity is None or entity.device_id == device.id:
+            return
+        old_device_id = entity.device_id
+        registry.async_update_entity(entity_id, device_id=device.id)
+        if old_device_id is not None:
+            old_device = dr.async_get(self.hass).async_get(old_device_id)
+            if (
+                old_device is not None
+                and old_device.name == f"Client {client_id.removeprefix('mac:').upper()}"
+                and not er.async_entries_for_device(registry, old_device_id)
+            ):
+                dr.async_get(self.hass).async_remove_device(old_device_id)
+
+    @callback
+    def async_migrate_client_entities(self) -> None:
+        """Move existing AP/global entities to canonical MAC Client devices."""
+        registry = er.async_get(self.hass)
+        for entity in tuple(registry.entities.values()):
+            if entity.domain != "device_tracker" or entity.platform != DOMAIN:
+                continue
+            if entity.unique_id.startswith("global_mac:"):
+                client_id = f"mac:{entity.unique_id.removeprefix('global_mac:')}"
+            elif "_mac:" in entity.unique_id:
+                client_id = f"mac:{entity.unique_id.split('_mac:', 1)[1]}"
+            else:
+                continue
+            self.async_link_entity_to_client_device(entity.entity_id, client_id)
+
     @callback
     def unregister(self, entry_id: str) -> None:
         """Remove one observer and hand global entity ownership to a survivor."""
@@ -76,6 +130,18 @@ class GlobalPresenceCoordinator:
         if self._owner == entry_id:
             self._owner = next(iter(self.add_callbacks), None)
             if self._owner is not None:
+                device_registry = dr.async_get(self.hass)
+                for device in tuple(device_registry.devices):
+                    if (
+                        device.config_entry_id == entry_id
+                        and any(
+                            domain == DOMAIN and identifier.startswith("client:")
+                            for domain, identifier in device.identifiers
+                        )
+                    ):
+                        device_registry.async_update_device(
+                            device.id, new_config_entry_id=self._owner
+                        )
                 registry = er.async_get(self.hass)
                 for registry_entry in tuple(registry.entities.values()):
                     if (
@@ -89,6 +155,7 @@ class GlobalPresenceCoordinator:
                             config_entry_id=self._owner,
                         )
                 self.add_callbacks[self._owner](self.known_client_ids())
+                self.async_migrate_client_entities()
         self._async_observer_changed()
 
     @callback
