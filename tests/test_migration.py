@@ -9,6 +9,7 @@ from custom_components.openwrt_presence.migration import (
     build_migration_journal_proposal,
     build_migration_preflight,
     build_secure_migration_backup_payload,
+    persist_secure_migration_backup_payload,
 )
 
 
@@ -640,3 +641,78 @@ def test_secure_backup_payload_marks_unresolved_registry_references_incomplete()
     assert payload["missing_label_ids"] == ["missing-label"]
     assert payload["persisted"] is False
     assert payload["mutation_performed"] is False
+
+
+
+def test_secure_backup_persists_atomically_with_restrictive_permissions(tmp_path):
+    payload = {
+        "migration_id": "migration_20261231",
+        "sensitive": True,
+        "credentials_may_be_present": True,
+        "complete": True,
+        "config_entries": [{"data": {"token": "secret-value"}}],
+    }
+
+    result = persist_secure_migration_backup_payload(payload, tmp_path)
+
+    backup_dir = tmp_path / "openwrt_presence_backups"
+    backup_file = backup_dir / "migration_20261231.json"
+    assert result["persisted"] is True
+    assert result["read_back_verified"] is True
+    assert result["mutation_performed"] is False
+    assert result["sha256"]
+    assert backup_dir.stat().st_mode & 0o777 == 0o700
+    assert backup_file.stat().st_mode & 0o777 == 0o600
+    assert __import__("json").loads(backup_file.read_text()) == payload
+    assert not list(backup_dir.glob(".pending-*"))
+
+
+def test_secure_backup_rejects_incomplete_payload(tmp_path):
+    payload = {
+        "migration_id": "migration_1",
+        "sensitive": True,
+        "credentials_may_be_present": True,
+        "complete": False,
+    }
+
+    try:
+        persist_secure_migration_backup_payload(payload, tmp_path)
+    except ValueError as err:
+        assert "complete" in str(err)
+    else:
+        raise AssertionError("Incomplete backup payload must be rejected")
+
+    assert not (tmp_path / "openwrt_presence_backups").exists()
+
+
+def test_secure_backup_rejects_unsafe_migration_id(tmp_path):
+    payload = {
+        "migration_id": "../outside",
+        "sensitive": True,
+        "credentials_may_be_present": True,
+        "complete": True,
+    }
+
+    try:
+        persist_secure_migration_backup_payload(payload, tmp_path)
+    except ValueError as err:
+        assert "migration_id" in str(err)
+    else:
+        raise AssertionError("Unsafe migration ID must be rejected")
+
+
+def test_secure_backup_does_not_overwrite_existing_backup(tmp_path):
+    payload = {
+        "migration_id": "same_id",
+        "sensitive": True,
+        "credentials_may_be_present": True,
+        "complete": True,
+    }
+    persist_secure_migration_backup_payload(payload, tmp_path)
+
+    try:
+        persist_secure_migration_backup_payload(payload, tmp_path)
+    except FileExistsError:
+        pass
+    else:
+        raise AssertionError("Existing backup must never be overwritten")
