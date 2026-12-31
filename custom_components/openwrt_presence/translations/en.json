@@ -53,7 +53,8 @@
       "invalid_discovery": "The discovery announcement did not include a valid observer identity.",
       "reauth_successful": "Reauthentication was successful.",
       "reconfigure_successful": "Reconfiguration was successful.",
-      "unique_id_mismatch": "The connection details belong to a different observer."
+      "unique_id_mismatch": "The connection details belong to a different observer.",
+      "observer_added": "The observer was added to the existing OpenWrt Presence entry."
     }
   },
   "options": {

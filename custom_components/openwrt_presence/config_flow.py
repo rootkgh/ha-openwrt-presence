@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from types import MappingProxyType
 from typing import Any
 
 import voluptuous as vol
 from homeassistant import config_entries
+from homeassistant.config_entries import ConfigSubentry
 from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -126,6 +129,7 @@ class OpenWrtPresenceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     def __init__(self) -> None:
         self._discovery: dict[str, Any] = {}
+        self._discovery_parent_entry_id: str | None = None
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -144,13 +148,22 @@ class OpenWrtPresenceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             or any(char not in "0123456789abcdef" for char in agent_id)
         ):
             return self.async_abort(reason="invalid_discovery")
-        await self.async_set_unique_id(agent_id)
-        self._abort_if_unique_id_configured()
+        parent = self.hass.config_entries.async_entry_for_domain_unique_id(
+            DOMAIN, CONF_PARENT_ENTRY_UNIQUE_ID
+        )
+        if parent is not None:
+            if any(
+                subentry.unique_id == agent_id
+                for subentry in parent.subentries.values()
+            ):
+                return self.async_abort(reason="already_configured")
+            self._discovery_parent_entry_id = parent.entry_id
         self._discovery = {
             CONF_HOST: str(discovery_info.ip_address),
             CONF_PORT: discovery_info.port or DEFAULT_PORT,
             CONF_USE_SSL: discovery_info.properties.get("tls") == "true",
             CONF_VERIFY_SSL: True,
+            CONF_AGENT_ID: agent_id,
         }
         self.context["title_placeholders"] = {"name": discovery_info.name}
         return await self.async_step_confirm()
@@ -160,7 +173,43 @@ class OpenWrtPresenceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     ) -> config_entries.ConfigFlowResult:
         """Confirm a discovered observer and collect its token."""
         if user_input is not None:
-            return await self._async_configure({**self._discovery, **user_input})
+            candidate = {**self._discovery, **user_input}
+            if self._discovery_parent_entry_id is not None:
+                try:
+                    data, agent_id = await _validate_input(self.hass, candidate)
+                except Exception as err:  # noqa: BLE001
+                    return self.async_show_form(
+                        step_id="confirm",
+                        data_schema=vol.Schema(
+                            {
+                                vol.Required(CONF_TOKEN): TextSelector(
+                                    TextSelectorConfig(type=TextSelectorType.PASSWORD)
+                                )
+                            }
+                        ),
+                        errors={"base": _error_key(err)},
+                    )
+                parent = self.hass.config_entries.async_get_known_entry(
+                    self._discovery_parent_entry_id
+                )
+                if any(
+                    subentry.unique_id == agent_id
+                    for subentry in parent.subentries.values()
+                ):
+                    return self.async_abort(reason="already_configured")
+                self.hass.config_entries.async_add_subentry(
+                    parent,
+                    ConfigSubentry(
+                        data=MappingProxyType(data),
+                        subentry_type=SUBENTRY_TYPE_OBSERVER,
+                        title=f"Observer {agent_id[:8]}",
+                        unique_id=agent_id,
+                    ),
+                )
+                if not parent.update_listeners:
+                    self.hass.config_entries.async_schedule_reload(parent.entry_id)
+                return self.async_abort(reason="observer_added")
+            return await self._async_configure(candidate)
         return self.async_show_form(
             step_id="confirm",
             data_schema=vol.Schema(
