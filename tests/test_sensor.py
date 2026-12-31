@@ -69,7 +69,7 @@ async def test_observer_status_is_attached_to_independent_observe_device(hass) -
     assert hass.states.get(status_entity.entity_id).state == "online"
     status_state = hass.states.get(status_entity.entity_id)
     assert status_state.attributes["agent_id"] == AGENT_ID
-    assert status_state.attributes["version"] == "1.0.0"
+    assert status_state.attributes["version"] == "test"
 
     entry.runtime_data.store.set_available(False)
     assert hass.states.get(status_entity.entity_id).state == "offline"
