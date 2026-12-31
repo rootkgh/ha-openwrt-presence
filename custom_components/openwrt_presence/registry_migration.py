@@ -97,9 +97,25 @@ def async_migrate_legacy_registries(
                 ),
             )
         canonical_clients[mac] = canonical
-        duplicate_client_devices.extend(
-            device.id for device in candidates if device.id != canonical.id
-        )
+        duplicates = [device for device in candidates if device.id != canonical.id]
+        duplicate_client_devices.extend(device.id for device in duplicates)
+
+        # Preserve additive metadata from duplicate devices before removing
+        # them. Conflicting user names/areas are resolved by the canonical
+        # device selected above; labels and identifiers can be safely merged.
+        if duplicates:
+            device_registry.async_update_device(
+                canonical.id,
+                merge_connections=set().union(
+                    canonical.connections, *(device.connections for device in duplicates)
+                ),
+                merge_identifiers=set().union(
+                    canonical.identifiers, *(device.identifiers for device in duplicates)
+                ),
+                labels=set().union(
+                    canonical.labels, *(device.labels for device in duplicates)
+                ),
+            )
 
     # Verify every registered integration entity has a safe destination before
     # applying any changes. Unknown legacy entities are not silently orphaned.
