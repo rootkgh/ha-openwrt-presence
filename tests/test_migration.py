@@ -4,6 +4,7 @@ from enum import Enum
 from types import SimpleNamespace
 
 from custom_components.openwrt_presence.migration import (
+    build_secure_migration_backup_payload,
     build_migration_inventory,
     build_migration_journal_proposal,
     build_migration_preflight,
@@ -550,3 +551,58 @@ def test_inventory_detects_conflicting_device_names():
 
     assert "name" in report["clients"][0]["conflicting_device_metadata_fields"]
     assert report["merge_plan"][0]["status"] == "blocked"
+
+
+
+def test_secure_backup_payload_captures_sensitive_config_and_registry_context():
+    entry = _entry("entry-a", "observer-a")
+    entry.options = {"refresh_interval": 30}
+    device = _device("device-a", {"entry-a"})
+    device.name_by_user = "Family phone"
+    device.identifiers = {("openwrt_presence", "client-01")}
+    device.connections = {("mac", "02:00:00:00:00:01")}
+    device.labels = {"family"}
+    entity = _entity("device_tracker.phone", "entry-a", "device-a")
+    entity.name = "Family phone"
+    entity.labels = {"mobile"}
+    foreign = _entity("sensor.foreign_context", "another-entry", "device-a", platform="other")
+    area = SimpleNamespace(id="living-room", name="Living room", picture=None, aliases={"lounge"}, floor_id="ground", labels={"family"})
+    label = SimpleNamespace(label_id="family", name="Family", description="Family devices", icon="mdi:account-group", color="blue")
+
+    payload = build_secure_migration_backup_payload(
+        [entry], [device], [entity, foreign], [area], [label], "backup-test-001"
+    )
+
+    assert payload["sensitive"] is True
+    assert payload["credentials_may_be_present"] is True
+    assert payload["persisted"] is False
+    assert payload["read_back_verified"] is False
+    assert payload["mutation_performed"] is False
+    assert payload["config_entries"][0]["data"]["token"] == "never-export-this"
+    assert payload["config_entries"][0]["options"] == {"refresh_interval": 30}
+    assert payload["devices"][0]["name_by_user"] == "Family phone"
+    assert [item["entity_id"] for item in payload["entities"]] == ["device_tracker.phone", "sensor.foreign_context"]
+    assert payload["areas"][0]["id"] == "living-room"
+    assert payload["labels"][0]["label_id"] == "family"
+    assert "never-export-this" not in str(build_migration_inventory([entry], [device], [entity, foreign]))
+    assert entry.data["token"] == "never-export-this"
+
+
+def test_secure_backup_payload_rejects_unsupported_values():
+    entry = _entry("entry-a", "observer-a")
+    entry.options = {"unsupported": object()}
+    try:
+        build_secure_migration_backup_payload([entry], [], [], [], [], "backup-invalid-001")
+    except TypeError as err:
+        assert "Unsupported backup value type" in str(err)
+    else:
+        raise AssertionError("unsupported backup values must fail closed")
+
+
+def test_secure_backup_payload_requires_migration_id():
+    try:
+        build_secure_migration_backup_payload([], [], [], [], [], " ")
+    except ValueError as err:
+        assert "migration_id must not be empty" in str(err)
+    else:
+        raise AssertionError("empty migration IDs must be rejected")
