@@ -1,6 +1,6 @@
 """Tests for shared client devices and per-AP/global trackers."""
 
-from types import MappingProxyType
+from types import MappingProxyType, SimpleNamespace
 from unittest.mock import patch
 
 from homeassistant.config_entries import ConfigSubentry
@@ -218,8 +218,17 @@ async def test_unreachable_observer_does_not_block_other_ap(hass) -> None:
 async def test_zeroconf_service_name_is_shortened_in_tracker(hass) -> None:
     """Raw Zeroconf FQDNs are shortened before appearing in entity names."""
     entry = _parent_entry(hass)
+    from custom_components.openwrt_presence.device_tracker import _observer_display_name
+
     first = entry.subentries["observer-one"]
-    first.title = "openwrt-presence-agent-8a557fd2._openwrt-presence-agent._tcp.local."
+    assert _observer_display_name(first) == "W1700K"
+    assert _observer_display_name(
+        SimpleNamespace(
+            subentry=SimpleNamespace(
+                title="openwrt-presence-agent-8a557fd2._openwrt-presence-agent._tcp.local."
+            )
+        )
+    ) == "AP 8a557fd2"
 
     async def start_with_snapshot(manager, *, wait_for_snapshot=True) -> None:
         manager._store.apply_snapshot(
