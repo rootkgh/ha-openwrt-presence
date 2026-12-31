@@ -15,7 +15,11 @@ from custom_components.openwrt_presence.const import (
     CONF_VERIFY_SSL,
     DOMAIN,
 )
-from custom_components.openwrt_presence.device_tracker import OpenWrtClientTracker
+from custom_components.openwrt_presence.device_tracker import (
+    OpenWrtClientTracker,
+    OpenWrtGlobalClientTracker,
+    _async_migrate_legacy_global_entity_ids,
+)
 from custom_components.openwrt_presence.models import (
     parse_client,
     parse_info,
@@ -48,7 +52,7 @@ async def test_literal_state_mapping_and_namespaced_identity(hass) -> None:
 
     assert tracker.unique_id == f"{AGENT_ID}_{CLIENT_ID}"
     assert tracker.name == f"AP {AGENT_ID[:8].lower()} · 02:00:00:00:00:01"
-    assert tracker.suggested_object_id == (
+    assert tracker._attr_suggested_object_id == (
         f"client_02_00_00_00_00_01_ap_{AGENT_ID[:8].lower()}"
     )
     assert tracker.is_connected is True
@@ -177,11 +181,11 @@ async def test_config_entry_creates_push_tracker_and_unloads(hass) -> None:
     )
     global_entity_id = global_entry.entity_id
     assert hass.states.get(global_entity_id).state == STATE_HOME
-    global_entity = next(
-        entity for entity in hass.data["entity_components"]["device_tracker"].entities
-        if getattr(entity, "unique_id", None) == f"global_{CLIENT_ID}"
+    coordinator = hass.data[DOMAIN]["global_presence"]
+    global_tracker = OpenWrtGlobalClientTracker(coordinator, CLIENT_ID)
+    assert global_tracker._attr_suggested_object_id == (
+        "client_02_00_00_00_00_01_global_presence"
     )
-    assert global_entity.suggested_object_id == "client_02_00_00_00_00_01_global_presence"
     device = dr.async_get(hass).async_get_device(
         connections={(dr.CONNECTION_NETWORK_MAC, "02:00:00:00:00:01")}
     )
@@ -332,3 +336,26 @@ async def test_global_tracker_survives_owner_observer_unload(hass) -> None:
         assert hass.states.get(global_entity_id).state == STATE_UNAVAILABLE
 
         assert await hass.config_entries.async_unload(second.entry_id)
+
+
+async def test_global_entity_id_migration_preserves_user_renames(hass) -> None:
+    """Migrate the old generated global ID but preserve user-customized IDs."""
+    registry = er.async_get(hass)
+    generated = registry.async_get_or_create(
+        "device_tracker",
+        DOMAIN,
+        "global_mac:02:00:00:00:00:01",
+        suggested_object_id="global_presence_02_00_00_00_00_01",
+    )
+    customized = registry.async_get_or_create(
+        "device_tracker",
+        DOMAIN,
+        "global_mac:02:00:00:00:00:02",
+        suggested_object_id="my_custom_phone_tracker",
+    )
+
+    _async_migrate_legacy_global_entity_ids(hass)
+
+    assert registry.async_get("device_tracker.client_02_00_00_00_00_01_global_presence")
+    assert registry.async_get(customized.entity_id) is not None
+    assert customized.entity_id == "device_tracker.my_custom_phone_tracker"
