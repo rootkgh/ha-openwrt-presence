@@ -143,6 +143,7 @@ async def test_two_aps_create_one_client_device_and_three_trackers(hass) -> None
     global_state = hass.states.get(global_registry_entry.entity_id)
     assert global_state is not None
     assert "Galaxy-S24 Global Presence" == global_state.attributes["friendly_name"]
+    assert global_registry_entry.name == "Galaxy-S24 Global Presence"
 
     source_names = {
         hass.states.get(item.entity_id).attributes["friendly_name"]
@@ -150,6 +151,12 @@ async def test_two_aps_create_one_client_device_and_three_trackers(hass) -> None
         if not item.unique_id.startswith("global_mac:")
     }
     assert source_names == {
+        "Galaxy-S24 W1700K Presence",
+        "Galaxy-S24 BE5000 Presence",
+    }
+    assert {
+        item.name for item in entities if not item.unique_id.startswith("global_mac:")
+    } == {
         "Galaxy-S24 W1700K Presence",
         "Galaxy-S24 BE5000 Presence",
     }
@@ -375,6 +382,9 @@ async def test_hostname_from_primary_observer_updates_all_ap_names(hass) -> None
     assert hass.states.get(global_entity_id).attributes["friendly_name"] == (
         "Galaxy-S25 Global Presence"
     )
+    assert registry.async_get(global_entity_id).name == "Galaxy-S25 Global Presence"
+    assert registry.async_get(ap1_entity_id).name == "Galaxy-S25 W1700K Presence"
+    assert registry.async_get(ap2_entity_id).name == "Galaxy-S25 BE5000 Presence"
 
     primary.update_client(parse_client(client("present")), sequence=7)
     await hass.async_block_till_done()
@@ -396,6 +406,9 @@ async def test_hostname_from_primary_observer_updates_all_ap_names(hass) -> None
     assert hass.states.get(global_entity_id).attributes["friendly_name"] == (
         "Old-Device-Name Global Presence"
     )
+    assert (
+        registry.async_get(global_entity_id).name == "Old-Device-Name Global Presence"
+    )
 
     secondary.update_client(parse_client(client("present")), sequence=6)
     await hass.async_block_till_done()
@@ -416,5 +429,10 @@ async def test_hostname_from_primary_observer_updates_all_ap_names(hass) -> None
     assert hass.states.get(global_entity_id).attributes["friendly_name"] == (
         "02:00:00:00:00:01 Global Presence"
     )
+    assert (
+        registry.async_get(global_entity_id).name == "02:00:00:00:00:01 Global Presence"
+    )
+    assert registry.async_get(ap1_entity_id).name == "02:00:00:00:00:01 W1700K Presence"
+    assert registry.async_get(ap2_entity_id).name == "02:00:00:00:00:01 BE5000 Presence"
 
     assert await hass.config_entries.async_unload(entry.entry_id)
