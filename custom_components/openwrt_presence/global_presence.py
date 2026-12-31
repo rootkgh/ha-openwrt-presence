@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from typing import cast
 
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers import entity_registry as er
 
 from .const import DOMAIN
 from .store import ObserverStore
@@ -65,67 +65,6 @@ class GlobalPresenceCoordinator:
 
         # Notify existing global trackers after every observer registration.
         self._async_observer_changed()
-
-
-    @callback
-    def client_device_entry(self, client_id: str):
-        """Return the single canonical Client device owned by the coordinator."""
-        if self._owner is None:
-            return None
-        mac = client_id.removeprefix("mac:").upper()
-        identifier = f"client:{mac}"
-        registry = dr.async_get(self.hass)
-        device = registry.async_get_device_by_identifier((DOMAIN, identifier), self._owner)
-        if device is None:
-            device = registry.async_get_or_create(
-                config_entry_id=self._owner,
-                identifiers={(DOMAIN, identifier)},
-                name=f"Client {mac}",
-                manufacturer="OpenWrt Presence",
-                model="Network client",
-            )
-        return device
-
-    @callback
-    def async_migrate_client_devices(self) -> None:
-        """Move legacy AP/global entities onto one coordinator-owned Client device."""
-        if self._owner is None:
-            return
-        entity_registry = er.async_get(self.hass)
-        device_registry = dr.async_get(self.hass)
-        old_device_ids: set[str] = set()
-        clients: dict[str, list[str]] = {}
-        for item in tuple(entity_registry.entities.values()):
-            if item.platform != DOMAIN or item.domain != "device_tracker":
-                continue
-            unique_id = item.unique_id
-            if unique_id.startswith("global_mac:"):
-                mac = unique_id.removeprefix("global_mac:").upper()
-            elif "_mac:" in unique_id:
-                mac = unique_id.split("_mac:", 1)[1].upper()
-            else:
-                continue
-            clients.setdefault(mac, []).append(item.entity_id)
-            if item.device_id is not None:
-                old_device_ids.add(item.device_id)
-
-        for mac, entity_ids in clients.items():
-            device = self.client_device_entry(f"mac:{mac}")
-            if device is None:
-                continue
-            for entity_id in entity_ids:
-                item = entity_registry.async_get(entity_id)
-                if item is not None and item.device_id != device.id:
-                    entity_registry.async_update_entity(entity_id, device_id=device.id)
-
-        for device_id in old_device_ids:
-            device = device_registry.async_get(device_id)
-            if device is None or device.name is None:
-                continue
-            if not (device.name.startswith("Client ") or device.name.startswith("Global Presence · Client ")):
-                continue
-            if not er.async_entries_for_device(entity_registry, device_id):
-                device_registry.async_remove_device(device_id)
 
     @callback
     def unregister(self, entry_id: str) -> None:
