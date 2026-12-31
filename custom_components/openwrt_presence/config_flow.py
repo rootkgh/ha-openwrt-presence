@@ -309,8 +309,8 @@ class OpenWrtObserverSubentryFlow(ConfigSubentryFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> SubentryFlowResult:
         """Update an AP endpoint without changing its observer identity."""
-        entry = self.hass.config_entries.async_get_known_entry(self.handler[0])
-        subentry = entry.subentries[self.context["subentry_id"]]
+        entry = self._get_entry()
+        subentry = self._get_reconfigure_subentry()
         errors: dict[str, str] = {}
         if user_input is not None:
             candidate = dict(user_input)
