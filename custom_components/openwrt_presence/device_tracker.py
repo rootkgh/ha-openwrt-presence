@@ -5,6 +5,7 @@ from __future__ import annotations
 from homeassistant.components.device_tracker.entity import ScannerEntity
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import OpenWrtPresenceConfigEntry
@@ -30,11 +31,11 @@ async def async_setup_entry(
     _async_migrate_legacy_entity_ids(hass, entry)
     _async_migrate_legacy_global_entity_ids(hass)
     known = set(store.clients) | _registered_client_ids(hass, entry)
-    coordinator = get_global_presence(hass)
-    global_known: set[str] = set()
 
     def entity(client_id: str) -> OpenWrtClientTracker:
-        return OpenWrtClientTracker(entry, store, client_id, coordinator)
+        return OpenWrtClientTracker(entry, store, client_id)
+
+    async_add_entities(entity(client_id) for client_id in sorted(known))
 
     @callback
     def async_client_added(client_id: str) -> None:
@@ -42,6 +43,11 @@ async def async_setup_entry(
             return
         known.add(client_id)
         async_add_entities([entity(client_id)])
+
+    entry.async_on_unload(store.subscribe_new_clients(async_client_added))
+
+    coordinator = get_global_presence(hass)
+    global_known: set[str] = set()
 
     @callback
     def async_global_clients_added(client_ids: set[str]) -> None:
@@ -54,10 +60,7 @@ async def async_setup_entry(
             for client_id in sorted(new_ids)
         )
 
-    entry.async_on_unload(store.subscribe_new_clients(async_client_added))
     coordinator.register(entry.entry_id, store, async_global_clients_added)
-    coordinator.async_migrate_client_devices()
-    async_add_entities(entity(client_id) for client_id in sorted(known))
 
 
 @callback
@@ -159,11 +162,9 @@ class OpenWrtClientTracker(ScannerEntity):
         entry: OpenWrtPresenceConfigEntry,
         store: ObserverStore,
         client_id: str,
-        coordinator: GlobalPresenceCoordinator,
     ) -> None:
         self._entry = entry
         self._store = store
-        self.device_entry = coordinator.client_device_entry(client_id)
         self._client_id = client_id
         self._mac = client_id.removeprefix("mac:").upper()
         # Include a stable observer suffix so identical clients on separate APs
@@ -173,6 +174,14 @@ class OpenWrtClientTracker(ScannerEntity):
         self._attr_name = f"AP {ap_suffix} · {self._mac}"
         self._attr_suggested_object_id = f"client_{mac_slug}_ap_{ap_suffix}"
         self._attr_mac_address = self._mac
+
+    @property  # type: ignore[misc]
+    def device_info(self) -> DeviceInfo:
+        """Attach the observer tracker to the MAC-address device."""
+        return DeviceInfo(
+            connections={(CONNECTION_NETWORK_MAC, self._mac)},
+            name=f"Client {self._mac}",
+        )
 
     @property
     def unique_id(self) -> str:
@@ -222,12 +231,19 @@ class OpenWrtGlobalClientTracker(ScannerEntity):
     def __init__(self, coordinator: GlobalPresenceCoordinator, client_id: str) -> None:
         self._coordinator = coordinator
         self._client_id = client_id
-        self.device_entry = coordinator.client_device_entry(client_id)
         self._mac = client_id.removeprefix("mac:").upper()
         mac_slug = self._mac.lower().replace(":", "_")
         self._attr_mac_address = self._mac
         self._attr_name = f"Global Presence · {self._mac}"
         self._attr_suggested_object_id = f"client_{mac_slug}_global_presence"
+
+    @property  # type: ignore[misc]
+    def device_info(self) -> DeviceInfo:
+        """Attach global presence to the same MAC-based client device as AP trackers."""
+        return DeviceInfo(
+            connections={(CONNECTION_NETWORK_MAC, self._mac)},
+            name=f"Client {self._mac}",
+        )
 
     @property
     def unique_id(self) -> str:
