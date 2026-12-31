@@ -298,3 +298,26 @@ def test_inventory_reports_conflicting_client_device_metadata():
     assert client["source_device_metadata"][0]["labels"] == ["family"]
     assert client["source_device_metadata"][1]["labels"] == ["mobile"]
 
+def test_inventory_blocks_orphaned_integration_entities():
+    orphan = _entity(
+        "device_tracker.orphan",
+        "deleted-entry",
+        "device-orphan",
+    )
+    report = build_migration_inventory(
+        [_entry("entry-a", "observer-a")],
+        [],
+        [orphan],
+    )
+
+    assert report["status"] == "blocked"
+    assert "missing_source_config_entry" in report["blocked_reasons"]
+    assert report["orphaned_entities"] == [
+        {
+            "entity_id": "device_tracker.orphan",
+            "unique_id": "deleted-entry_mac:02:00:00:00:00:01",
+            "config_entry_id": "deleted-entry",
+            "device_id": "device-orphan",
+        }
+    ]
+
