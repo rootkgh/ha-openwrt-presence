@@ -347,6 +347,7 @@ async def test_global_entity_id_migration_preserves_user_renames(hass) -> None:
         "global_mac:02:00:00:00:00:01",
         suggested_object_id="global_presence_02_00_00_00_00_01",
     )
+    assert generated.entity_id == "device_tracker.global_presence_02_00_00_00_00_01"
     customized = registry.async_get_or_create(
         "device_tracker",
         DOMAIN,
@@ -356,6 +357,9 @@ async def test_global_entity_id_migration_preserves_user_renames(hass) -> None:
 
     _async_migrate_legacy_global_entity_ids(hass)
 
-    assert registry.async_get("device_tracker.client_02_00_00_00_00_01_global_presence")
+    assert (
+        registry.async_get("device_tracker.client_02_00_00_00_00_01_global_presence")
+        is not None
+    )
     assert registry.async_get(customized.entity_id) is not None
     assert customized.entity_id == "device_tracker.my_custom_phone_tracker"
