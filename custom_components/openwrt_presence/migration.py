@@ -176,9 +176,12 @@ def build_secure_migration_backup_payload(
         )
         if area_id is not None
     }
+    referenced_area_records = [
+        area for area in areas if getattr(area, "id", None) in referenced_area_ids
+    ]
     referenced_label_ids = {
         label_id
-        for record in related_entities + source_devices
+        for record in related_entities + source_devices + referenced_area_records
         for label_id in getattr(record, "labels", set())
     }
     available_area_ids = {getattr(area, "id", None) for area in areas}
