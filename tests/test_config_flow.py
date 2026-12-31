@@ -209,6 +209,7 @@ async def test_zeroconf_discovery_joins_existing_parent(hass) -> None:
         second_id,
     }
 
+
 async def test_reconfigure_observer_can_change_ap_name(hass) -> None:
     """The observer reconfigure flow updates the subentry display title."""
     from pytest_homeassistant_custom_component.common import MockConfigEntry
