@@ -402,9 +402,7 @@ async def test_hostname_from_primary_observer_updates_all_ap_names(hass) -> None
     mac_name = "02:00:00:00:00:01"
     assert (
         dr.async_get(hass)
-        .async_get_device(
-            connections={(dr.CONNECTION_NETWORK_MAC, mac_name)}
-        )
+        .async_get_device(connections={(dr.CONNECTION_NETWORK_MAC, mac_name)})
         .name
         == mac_name
     )
