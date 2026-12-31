@@ -66,7 +66,9 @@ async def test_two_aps_create_one_client_device_and_three_trackers(hass) -> None
     entry = _parent_entry(hass)
 
     async def start_with_snapshot(manager, *, wait_for_snapshot=True) -> None:
-        manager._store.apply_snapshot(parse_snapshot(snapshot("present")), available=True)
+        manager._store.apply_snapshot(
+            parse_snapshot(snapshot("present")), available=True
+        )
 
     with (
         patch(
@@ -120,7 +122,9 @@ async def test_global_presence_is_not_absence_when_one_ap_is_offline(hass) -> No
     entry = _parent_entry(hass)
 
     async def start_with_snapshot(manager, *, wait_for_snapshot=True) -> None:
-        manager._store.apply_snapshot(parse_snapshot(snapshot("absent")), available=True)
+        manager._store.apply_snapshot(
+            parse_snapshot(snapshot("absent")), available=True
+        )
 
     with (
         patch(
