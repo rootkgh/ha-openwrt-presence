@@ -58,6 +58,8 @@ def persist_secure_migration_backup_payload(
         raise ValueError("Only complete sensitive backup payloads may be persisted")
     if payload.get("credentials_may_be_present") is not True:
         raise ValueError("Backup sensitivity marker is required")
+    if not payload.get("config_entries"):
+        raise ValueError("Backup must include at least one Config Entry")
 
     config_path = Path(config_dir)
     backup_dir = config_path / "openwrt_presence_backups"
@@ -204,7 +206,8 @@ def build_secure_migration_backup_payload(
         "migration_id": migration_id,
         "sensitive": True,
         "credentials_may_be_present": True,
-        "complete": not (missing_device_ids or missing_area_ids or missing_label_ids),
+        "complete": bool(integration_entries)
+        and not (missing_device_ids or missing_area_ids or missing_label_ids),
         "missing_device_ids": missing_device_ids,
         "missing_area_ids": missing_area_ids,
         "missing_label_ids": missing_label_ids,
