@@ -59,6 +59,7 @@ class Client:
 
     id: str
     hostname: str | None
+    ip_address: str | None
     state: PresenceState
     connections: tuple[Connection, ...]
     first_seen_at: datetime
@@ -170,9 +171,22 @@ def parse_client(value: Any) -> Client:
         raise ProtocolError("client present flag conflicts with state")
     hostname = raw.get("hostname")
     if hostname is not None:
-        hostname = _string(hostname, "hostname", maximum=253)
-        if any(char.isspace() or ord(char) < 32 for char in hostname):
+        if not isinstance(hostname, str) or len(hostname) > 253:
+            raise ProtocolError("hostname must be a bounded string")
+        if hostname and any(char.isspace() or ord(char) < 32 for char in hostname):
             raise ProtocolError("hostname contains whitespace or control characters")
+        hostname = hostname or None
+    ip_address = raw.get("ip_address")
+    if ip_address is not None:
+        if not isinstance(ip_address, str) or len(ip_address) > 45:
+            raise ProtocolError("ip_address must be a bounded string")
+        if ip_address:
+            import ipaddress
+            try:
+                ipaddress.ip_address(ip_address)
+            except ValueError as err:
+                raise ProtocolError("ip_address is invalid") from err
+        ip_address = ip_address or None
     connections = raw.get("connections")
     if (
         not isinstance(connections, list)
@@ -182,6 +196,7 @@ def parse_client(value: Any) -> Client:
     return Client(
         id=client_id,
         hostname=hostname,
+        ip_address=ip_address,
         state=state,
         connections=tuple(parse_connection(item) for item in connections),
         first_seen_at=_datetime(raw.get("first_seen_at"), "first_seen_at"),
