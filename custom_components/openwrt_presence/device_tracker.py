@@ -123,8 +123,8 @@ class OpenWrtClientTracker(BaseScannerEntity):
         return self._hostname() or self._mac
 
     def _entity_name(self) -> str:
-        """Build the AP/global label with hostname or MAC fallback."""
-        return f"{self._base_name} ({self._device_name()})"
+        """Return the AP/global label; Home Assistant prefixes the device name."""
+        return self._base_name
 
     @property
     def device_info(self) -> DeviceInfo:
