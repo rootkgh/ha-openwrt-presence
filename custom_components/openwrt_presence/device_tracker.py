@@ -78,7 +78,7 @@ def _registered_client_ids(
 class OpenWrtClientTracker(BaseScannerEntity):
     """Represent one AP's observation or the global aggregate for a client."""
 
-    _attr_has_entity_name = False
+    _attr_has_entity_name = True
     _attr_should_poll = False
     _attr_source_type = SourceType.ROUTER
 

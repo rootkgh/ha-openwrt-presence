@@ -314,6 +314,14 @@ async def test_hostname_from_primary_observer_updates_all_ap_names(hass) -> None
     await hass.async_block_till_done()
 
     registry = er.async_get(hass)
+    ap1_entity_id = registry.async_get_entity_id(
+        "device_tracker", DOMAIN, f"{AGENT_ID}_{CLIENT_ID}"
+    )
+    global_entity_id = registry.async_get_entity_id(
+        "device_tracker", DOMAIN, "global_mac:02:00:00:00:00:01"
+    )
+    assert ap1_entity_id is not None
+    assert global_entity_id is not None
     ap2_entity_id = registry.async_get_entity_id(
         "device_tracker", DOMAIN, f"{SECOND_AGENT_ID}_{CLIENT_ID}"
     )
@@ -321,6 +329,12 @@ async def test_hostname_from_primary_observer_updates_all_ap_names(hass) -> None
     ap2_state = hass.states.get(ap2_entity_id)
     assert ap2_state is not None
     assert ap2_state.attributes["friendly_name"] == "Galaxy-S24 BE5000 Presence"
+    assert hass.states.get(ap1_entity_id).attributes["friendly_name"] == (
+        "Galaxy-S24 W1700K Presence"
+    )
+    assert hass.states.get(global_entity_id).attributes["friendly_name"] == (
+        "Galaxy-S24 Global Presence"
+    )
 
     device = dr.async_get(hass).async_get_device(
         connections={(dr.CONNECTION_NETWORK_MAC, "02:00:00:00:00:01")}
@@ -344,6 +358,12 @@ async def test_hostname_from_primary_observer_updates_all_ap_names(hass) -> None
     assert hass.states.get(ap2_entity_id).attributes["friendly_name"] == (
         "Galaxy-S25 BE5000 Presence"
     )
+    assert hass.states.get(ap1_entity_id).attributes["friendly_name"] == (
+        "Galaxy-S25 W1700K Presence"
+    )
+    assert hass.states.get(global_entity_id).attributes["friendly_name"] == (
+        "Galaxy-S25 Global Presence"
+    )
 
     primary.update_client(parse_client(client("present")), sequence=7)
     await hass.async_block_till_done()
@@ -359,6 +379,12 @@ async def test_hostname_from_primary_observer_updates_all_ap_names(hass) -> None
     assert hass.states.get(ap2_entity_id).attributes["friendly_name"] == (
         "Old-Device-Name BE5000 Presence"
     )
+    assert hass.states.get(ap1_entity_id).attributes["friendly_name"] == (
+        "Old-Device-Name W1700K Presence"
+    )
+    assert hass.states.get(global_entity_id).attributes["friendly_name"] == (
+        "Old-Device-Name Global Presence"
+    )
 
     secondary.update_client(parse_client(client("present")), sequence=6)
     await hass.async_block_till_done()
@@ -372,6 +398,12 @@ async def test_hostname_from_primary_observer_updates_all_ap_names(hass) -> None
     )
     assert hass.states.get(ap2_entity_id).attributes["friendly_name"] == (
         "02:00:00:00:00:01 BE5000 Presence"
+    )
+    assert hass.states.get(ap1_entity_id).attributes["friendly_name"] == (
+        "02:00:00:00:00:01 W1700K Presence"
+    )
+    assert hass.states.get(global_entity_id).attributes["friendly_name"] == (
+        "02:00:00:00:00:01 Global Presence"
     )
 
     assert await hass.config_entries.async_unload(entry.entry_id)
