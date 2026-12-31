@@ -100,22 +100,6 @@ def async_migrate_legacy_registries(
         duplicates = [device for device in candidates if device.id != canonical.id]
         duplicate_client_devices.extend(device.id for device in duplicates)
 
-        # Preserve additive metadata from duplicate devices before removing
-        # them. Conflicting user names/areas are resolved by the canonical
-        # device selected above; labels and identifiers can be safely merged.
-        if duplicates:
-            device_registry.async_update_device(
-                canonical.id,
-                merge_connections=set().union(
-                    canonical.connections, *(device.connections for device in duplicates)
-                ),
-                merge_identifiers=set().union(
-                    canonical.identifiers, *(device.identifiers for device in duplicates)
-                ),
-                labels=set().union(
-                    canonical.labels, *(device.labels for device in duplicates)
-                ),
-            )
 
     # Verify every registered integration entity has a safe destination before
     # applying any changes. Unknown legacy entities are not silently orphaned.
@@ -157,6 +141,31 @@ def async_migrate_legacy_registries(
                     f"{registry_entry.entity_id} to an observer or MAC device"
                 )
             entity_moves.append((registry_entry, canonical_clients[mac].id, None))
+
+    # All destinations are now validated. Merge duplicate metadata only
+    # after preflight so a mapping error cannot leave a partially changed registry.
+    for mac, canonical in canonical_clients.items():
+        duplicates = [
+            device
+            for device in client_devices[mac]
+            if device.id != canonical.id
+        ]
+        if duplicates:
+            device_registry.async_update_device(
+                canonical.id,
+                new_connections=set().union(
+                    canonical.connections,
+                    *(device.connections for device in duplicates),
+                ),
+                new_identifiers=set().union(
+                    canonical.identifiers,
+                    *(device.identifiers for device in duplicates),
+                ),
+                labels=set().union(
+                    canonical.labels,
+                    *(device.labels for device in duplicates),
+                ),
+            )
 
     # Move device ownership first; entity registry updates can then point at
     # devices owned by the same parent config entry.
