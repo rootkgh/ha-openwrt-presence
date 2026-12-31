@@ -24,7 +24,6 @@ async def async_setup_entry(
     """Set up all known clients and retain dynamic discovery."""
     store = entry.runtime_data.store
     _async_migrate_legacy_entity_ids(hass, entry)
-    _async_enable_registered_source_trackers(hass, entry)
     known = set(store.clients) | _registered_client_ids(hass, entry)
 
     def entity(client_id: str) -> OpenWrtClientTracker:
@@ -73,26 +72,6 @@ def _registered_client_ids(
         and registry_entry.config_entry_id == entry.entry_id
         and registry_entry.unique_id.startswith(unique_id_prefix)
     }
-
-
-@callback
-def _async_enable_registered_source_trackers(
-    hass: HomeAssistant, entry: OpenWrtPresenceConfigEntry
-) -> None:
-    """Enable source trackers previously disabled by the old default."""
-    registry = er.async_get(hass)
-    unique_id_prefix = f"{entry.unique_id}_mac:"
-
-    for registry_entry in registry.entities.values():
-        if (
-            registry_entry.domain != "device_tracker"
-            or registry_entry.platform != "openwrt_presence"
-            or registry_entry.config_entry_id != entry.entry_id
-            or not registry_entry.unique_id.startswith(unique_id_prefix)
-            or registry_entry.disabled_by != er.RegistryEntryDisabler.INTEGRATION
-        ):
-            continue
-        registry.async_update_entity(registry_entry.entity_id, disabled_by=None)
 
 
 @callback
@@ -174,8 +153,8 @@ class OpenWrtClientTracker(ScannerEntity):
 
     @property
     def entity_registry_enabled_default(self) -> bool:
-        """Enable observer-specific trackers by default."""
-        return bool(self._entry.options.get(CONF_ENABLE_NEW_TRACKERS, True))
+        """Keep observer-specific trackers opt-in, as in the original integration."""
+        return bool(self._entry.options.get(CONF_ENABLE_NEW_TRACKERS, False))
 
     async def async_added_to_hass(self) -> None:
         """Subscribe only while the entity is enabled and loaded."""
