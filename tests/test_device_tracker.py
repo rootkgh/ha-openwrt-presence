@@ -99,6 +99,18 @@ async def test_two_aps_create_one_client_device_and_three_trackers(hass) -> None
         )
     await hass.async_block_till_done()
 
+    # The entity's own name must contain the client prefix; relying on
+    # Home Assistant's device-name prefix hides it in automation pickers.
+    from custom_components.openwrt_presence.device_tracker import OpenWrtClientTracker
+
+    ap1_tracker = OpenWrtClientTracker(entry, CLIENT_ID, "observer-one")
+    ap2_tracker = OpenWrtClientTracker(entry, CLIENT_ID, "observer-two")
+    global_tracker = OpenWrtClientTracker(entry, CLIENT_ID, None)
+    assert ap1_tracker.name == "Galaxy-S24 W1700K Presence"
+    assert ap2_tracker.name == "Galaxy-S24 BE5000 Presence"
+    assert global_tracker.name == "Galaxy-S24 Global Presence"
+    assert OpenWrtClientTracker._attr_has_entity_name is False
+
     trackers = hass.states.async_all("device_tracker")
     assert len(trackers) == 3
     assert all(item.state == STATE_HOME for item in trackers)
