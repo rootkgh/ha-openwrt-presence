@@ -10,7 +10,8 @@
           "port": "Port",
           "token": "Bearer token",
           "use_ssl": "Use TLS",
-          "verify_ssl": "Verify TLS certificate"
+          "verify_ssl": "Verify TLS certificate",
+          "observer_name": "Access point name"
         }
       },
       "confirm": {
@@ -18,24 +19,6 @@
         "description": "Enter the bearer token for the discovered observer.",
         "data": {
           "token": "Bearer token"
-        }
-      },
-      "reauth_confirm": {
-        "title": "Reauthenticate OpenWrt Presence",
-        "description": "The observer rejected its stored bearer token. Enter the replacement token.",
-        "data": {
-          "token": "Bearer token"
-        }
-      },
-      "reconfigure": {
-        "title": "Reconfigure OpenWrt Presence",
-        "description": "Update connection details for this observer. Its stable identity must remain unchanged.",
-        "data": {
-          "host": "Host",
-          "port": "Port",
-          "token": "Bearer token",
-          "use_ssl": "Use TLS",
-          "verify_ssl": "Verify TLS certificate"
         }
       }
     },
@@ -84,7 +67,8 @@
             "port": "Port",
             "token": "Bearer token",
             "use_ssl": "Use TLS",
-            "verify_ssl": "Verify TLS certificate"
+            "verify_ssl": "Verify TLS certificate",
+            "observer_name": "Access point name"
           }
         },
         "reconfigure": {
@@ -95,7 +79,8 @@
             "port": "Port",
             "token": "Bearer token",
             "use_ssl": "Use TLS",
-            "verify_ssl": "Verify TLS certificate"
+            "verify_ssl": "Verify TLS certificate",
+            "observer_name": "Access point name"
           }
         }
       }
