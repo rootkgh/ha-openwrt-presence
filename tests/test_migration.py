@@ -213,6 +213,7 @@ def test_inventory_blocks_one_device_assigned_to_multiple_client_macs():
     assert report["status"] == "blocked"
     assert "device_shared_by_multiple_clients" in report["blocked_reasons"]
 
+
 def test_inventory_captures_user_metadata_needed_for_preservation():
     entity = _entity("device_tracker.phone", "entry-a", "device-a")
     entity.name = "Family phone"
