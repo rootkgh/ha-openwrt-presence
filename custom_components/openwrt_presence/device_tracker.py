@@ -24,7 +24,7 @@ def _observer_display_name(observer: object) -> str:
     title = title.removesuffix(suffix)
     prefix = "openwrt-presence-agent-"
     if title.startswith(prefix):
-        return f"AP {title[len(prefix):]}"
+        return f"AP {title[len(prefix) :]}"
     return title
 
 
