@@ -138,9 +138,7 @@ def build_migration_inventory(
                     "icon": getattr(item, "icon", None),
                     "original_icon": getattr(item, "original_icon", None),
                     "disabled_by": (
-                        item.disabled_by.value
-                        if item.disabled_by is not None
-                        else None
+                        item.disabled_by.value if item.disabled_by is not None else None
                     ),
                     "area_id": item.area_id,
                     "labels": sorted(getattr(item, "labels", set())),
