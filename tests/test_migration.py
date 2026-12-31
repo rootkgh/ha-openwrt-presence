@@ -11,6 +11,7 @@ from custom_components.openwrt_presence.migration import (
     build_migration_preflight,
     build_secure_migration_backup_payload,
     persist_secure_migration_backup_payload,
+    verify_secure_migration_backup,
 )
 
 
@@ -772,3 +773,62 @@ def test_secure_backup_rejects_symlink_backup_directory(tmp_path):
     else:
         raise AssertionError("Symbolic-link backup directory must be rejected")
     assert not list(outside.iterdir())
+
+
+def test_secure_backup_verifier_checks_content_and_returns_metadata_only(tmp_path):
+    payload = {
+        "migration_id": "verify_me",
+        "sensitive": True,
+        "credentials_may_be_present": True,
+        "complete": True,
+        "config_entries": [{"data": {"token": "secret"}}],
+    }
+    stored = persist_secure_migration_backup_payload(payload, tmp_path)
+
+    verified = verify_secure_migration_backup(
+        "verify_me", tmp_path, stored["sha256"]
+    )
+
+    assert verified["read_back_verified"] is True
+    assert verified["restore_applied"] is False
+    assert "secret" not in str(verified)
+
+
+def test_secure_backup_verifier_rejects_modified_content(tmp_path):
+    payload = {
+        "migration_id": "tampered",
+        "sensitive": True,
+        "credentials_may_be_present": True,
+        "complete": True,
+        "config_entries": [{"data": {"token": "secret"}}],
+    }
+    stored = persist_secure_migration_backup_payload(payload, tmp_path)
+    backup_file = tmp_path / "openwrt_presence_backups" / "tampered.json"
+    backup_file.write_text("{}")
+
+    try:
+        verify_secure_migration_backup("tampered", tmp_path, stored["sha256"])
+    except OSError as err:
+        assert "SHA-256" in str(err)
+    else:
+        raise AssertionError("Modified backup content must fail verification")
+
+
+def test_secure_backup_verifier_rejects_wrong_permissions(tmp_path):
+    payload = {
+        "migration_id": "bad_mode",
+        "sensitive": True,
+        "credentials_may_be_present": True,
+        "complete": True,
+        "config_entries": [{"entry_id": "entry-a"}],
+    }
+    stored = persist_secure_migration_backup_payload(payload, tmp_path)
+    backup_file = tmp_path / "openwrt_presence_backups" / "bad_mode.json"
+    backup_file.chmod(0o644)
+
+    try:
+        verify_secure_migration_backup("bad_mode", tmp_path, stored["sha256"])
+    except OSError as err:
+        assert "permissions" in str(err)
+    else:
+        raise AssertionError("Unsafe backup permissions must be rejected")
