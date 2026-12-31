@@ -138,6 +138,7 @@ class LegacyOpenWrtClientTracker(ScannerEntity):
         self._mac = client_id.removeprefix("mac:").upper()
         self._attr_mac_address = self._mac
         self._unique_id = f"{self._entry.unique_id}_{self._client_id}"
+
     @property
     def device_info(self) -> DeviceInfo:
         """Return the stable MAC-based client device."""
@@ -230,6 +231,7 @@ class OpenWrtClientTracker(ScannerEntity):
             self._unique_id = f"{observer.info.agent_id}_mac:{self._mac.lower()}"
             self._store = observer.store
             self._observer_name = observer.subentry.title
+
     @property
     def device_info(self) -> DeviceInfo:
         """Return the one shared device identity for this MAC."""
