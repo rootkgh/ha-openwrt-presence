@@ -159,7 +159,6 @@ async def test_global_presence_is_not_absence_when_one_ap_is_offline(hass) -> No
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
-
 async def test_unreachable_observer_does_not_block_other_ap(hass) -> None:
     """A transient failure on one AP does not prevent the other AP loading."""
     entry = _parent_entry(hass)
