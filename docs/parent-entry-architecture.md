@@ -230,3 +230,13 @@ this preflight helper. It is a safety contract and testable decision gate,
 not an executable migration command. The live Home Assistant installation
 remains untouched.
 \n
+
+The pure helper build_migration_journal_proposal(inventory,
+reviewed_fingerprint, migration_id) now produces a non-persistent journal
+proposal. It includes the reviewed source fingerprint, registry before-images,
+ordered per-client steps, and a reverse-order rollback requirement. It refuses
+to mark the proposal prepared if preflight detects a stale fingerprint or any
+blocked client. The returned object explicitly states persisted=false and
+mutation_performed=false. It is not written to disk and cannot execute registry
+changes; durable journal storage and actual rollback remain unimplemented.
+\n
