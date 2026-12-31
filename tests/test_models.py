@@ -81,3 +81,22 @@ def test_reject_credential_or_url_host_input(host: str) -> None:
     """Only a host can enter URL construction."""
     with pytest.raises(ValueError):
         validate_host(host)
+
+
+def test_parse_client_accepts_empty_dhcp_metadata() -> None:
+    """Agent uses empty strings when a DHCP field is unavailable."""
+    parsed = parse_client({**client(), "hostname": "", "ip_address": ""})
+    assert parsed.hostname is None
+    assert parsed.ip_address is None
+
+
+def test_parse_client_validates_ip_address() -> None:
+    """A supplied DHCP address must be a valid IPv4 or IPv6 address."""
+    parsed = parse_client({
+        **client(), "hostname": "phone", "ip_address": "192.168.1.50"
+    })
+    assert parsed.hostname == "phone"
+    assert parsed.ip_address == "192.168.1.50"
+
+    with pytest.raises(ProtocolError):
+        parse_client({**client(), "ip_address": "not-an-ip"})
