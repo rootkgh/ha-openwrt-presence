@@ -138,16 +138,15 @@ async def test_global_presence_is_not_absence_when_one_ap_is_offline(hass) -> No
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
 
-    global_entity = next(
-        item
-        for item in hass.states.async_all("device_tracker")
-        if item.attributes.get("friendly_name") == "Global Presence"
+    global_entity_id = er.async_get(hass).async_get_entity_id(
+        "device_tracker", DOMAIN, "global_mac:02:00:00:00:00:01"
     )
+    assert global_entity_id is not None
     second = entry.runtime_data.observers["observer-two"]
     second.store.set_available(False)
     await hass.async_block_till_done()
 
-    state = hass.states.get(global_entity.entity_id)
+    state = hass.states.get(global_entity_id)
     assert state is not None
     assert state.state == "unavailable"
 
