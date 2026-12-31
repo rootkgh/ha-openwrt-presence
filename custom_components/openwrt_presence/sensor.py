@@ -4,10 +4,12 @@ from __future__ import annotations
 
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import OpenWrtPresenceConfigEntry
+from .runtime import ObserverRuntimeData
 
 PARALLEL_UPDATES = 0
 
@@ -33,7 +35,7 @@ class ObserverStatusSensor(SensorEntity):
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_icon = "mdi:access-point-network"
 
-    def __init__(self, observer) -> None:
+    def __init__(self, observer: ObserverRuntimeData) -> None:
         self._observer = observer
         self._attr_unique_id = f"{observer.info.agent_id}_observer_status"
 
@@ -53,10 +55,8 @@ class ObserverStatusSensor(SensorEntity):
         return True
 
     @property
-    def device_info(self):
+    def device_info(self) -> DeviceInfo:
         """Attach status to the matching Observe device."""
-        from homeassistant.helpers.device_registry import DeviceInfo
-
         return DeviceInfo(
             identifiers={
                 (
