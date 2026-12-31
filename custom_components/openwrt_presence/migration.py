@@ -39,7 +39,6 @@ def _backup_json_copy(value: Any) -> Any:
     return json.loads(json.dumps(value, default=_backup_json_default))
 
 
-
 def persist_secure_migration_backup_payload(
     payload: dict[str, Any], config_dir: str | Path
 ) -> dict[str, Any]:
@@ -191,11 +190,7 @@ def build_secure_migration_backup_payload(
         getattr(label, "label_id", getattr(label, "id", None)) for label in labels
     }
     missing_device_ids = sorted(
-        {
-            entity.device_id
-            for entity in source_entities
-            if entity.device_id is not None
-        }
+        {entity.device_id for entity in source_entities if entity.device_id is not None}
         - source_device_ids
     )
     missing_area_ids = sorted(referenced_area_ids - available_area_ids)
