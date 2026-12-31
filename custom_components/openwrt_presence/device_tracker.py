@@ -117,20 +117,23 @@ class OpenWrtClientTracker(BaseScannerEntity):
                 return client.hostname
         return None
 
-    def _display_client_name(self) -> str:
-        """Use DHCP hostname when available, otherwise the stable MAC."""
-        return self._hostname() or self._mac
+    def _device_name(self) -> str:
+        """Keep the DHCP hostname and MAC together on the shared device."""
+        hostname = self._hostname()
+        return f"{hostname} ({self._mac})" if hostname else f"Client {self._mac}"
 
     def _entity_name(self) -> str:
-        """Build the current AP or global display name."""
-        return f"{self._base_name} ({self._display_client_name()})"
+        """Build a display name with both DHCP hostname and stable MAC."""
+        hostname = self._hostname()
+        identity = f"{hostname}, {self._mac}" if hostname else self._mac
+        return f"{self._base_name} ({identity})"
 
     @property
     def device_info(self) -> DeviceInfo:
         """Attach every entity for a MAC to one device named from DHCP."""
         return DeviceInfo(
             connections={(CONNECTION_NETWORK_MAC, self._mac)},
-            name=self._hostname() or f"Client {self._mac}",
+            name=self._device_name(),
         )
 
     @property
@@ -190,6 +193,6 @@ class OpenWrtClientTracker(BaseScannerEntity):
         if device is not None:
             device_registry.async_update_device(
                 device.id,
-                name=self._hostname() or f"Client {self._mac}",
+                name=self._device_name(),
             )
         self.async_write_ha_state()
