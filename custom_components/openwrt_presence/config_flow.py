@@ -49,13 +49,10 @@ CONF_PARENT_ENTRY_UNIQUE_ID = "openwrt_presence_parent"
 SUBENTRY_TYPE_OBSERVER = "observer"
 
 
-def _schema(defaults: dict[str, Any]) -> vol.Schema:
-    return vol.Schema(
-        {
-            vol.Optional(
-                CONF_OBSERVER_NAME,
-                default=defaults.get(CONF_OBSERVER_NAME, ""),
-            ): TextSelector(),
+def _schema(
+    defaults: dict[str, Any], *, include_name: bool = True
+) -> vol.Schema:
+    schema: dict[Any, Any] = {
             vol.Required(
                 CONF_HOST, default=defaults.get(CONF_HOST, "")
             ): TextSelector(),
@@ -75,8 +72,15 @@ def _schema(defaults: dict[str, Any]) -> vol.Schema:
                 CONF_VERIFY_SSL,
                 default=defaults.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL),
             ): BooleanSelector(),
-        }
-    )
+    }
+    if include_name:
+        schema[
+            vol.Optional(
+                CONF_OBSERVER_NAME,
+                default=defaults.get(CONF_OBSERVER_NAME, ""),
+            )
+        ] = TextSelector()
+    return vol.Schema(schema)
 
 
 async def _validate_input(
@@ -207,7 +211,8 @@ class OpenWrtPresenceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     ConfigSubentry(
                         data=MappingProxyType(data),
                         subentry_type=SUBENTRY_TYPE_OBSERVER,
-                        title=f"Observer {agent_id[:8]}",
+                        title=self._discovery.get(CONF_OBSERVER_NAME)
+                        or f"Observer {agent_id[:8]}",
                         unique_id=agent_id,
                     ),
                 )
@@ -354,6 +359,8 @@ class OpenWrtPresenceObserverSubentryFlow(config_entries.ConfigSubentryFlow):
                 )
         return self.async_show_form(
             step_id="reconfigure",
-            data_schema=_schema(user_input or dict(subentry.data)),  # type: ignore[arg-type]
+            data_schema=_schema(
+                user_input or dict(subentry.data), include_name=False
+            ),  # type: ignore[arg-type]
             errors=errors,
         )
