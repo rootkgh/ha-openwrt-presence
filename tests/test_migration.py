@@ -447,3 +447,18 @@ def test_preflight_blocks_client_metadata_conflict():
     assert preflight["ready_for_execution"] is False
     assert "client_merge_blocked" in preflight["blocked_reasons"]
 \n
+
+def test_snapshot_fingerprint_changes_when_registry_ownership_or_metadata_changes():
+    entity = _entity("device_tracker.phone", "entry-a", "device-a")
+    device = _device("device-a", {"entry-a"})
+    args = ([_entry("entry-a", "observer-a")], [device], [entity])
+
+    before = build_migration_inventory(*args)["snapshot_fingerprint"]
+    entity.area_id = "living-room"
+    after_entity_change = build_migration_inventory(*args)["snapshot_fingerprint"]
+    device.config_entries.add("entry-b")
+    after_ownership_change = build_migration_inventory(*args)["snapshot_fingerprint"]
+
+    assert before != after_entity_change
+    assert after_entity_change != after_ownership_change
+\n
