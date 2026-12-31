@@ -239,10 +239,12 @@ class OpenWrtGlobalClientTracker(ScannerEntity):
 
     @property  # type: ignore[misc]
     def device_info(self) -> DeviceInfo:
-        """Attach the global tracker to the same MAC-address device."""
+        """Attach the global tracker to its own device, separate from AP devices."""
         return DeviceInfo(
-            connections={(CONNECTION_NETWORK_MAC, self._mac)},
-            name=f"Client {self._mac}",
+            identifiers={( "openwrt_presence", f"global_{self._client_id}")},
+            name=f"Global Presence · Client {self._mac}",
+            manufacturer="OpenWrt Presence",
+            model="Global Presence",
         )
 
     @property
