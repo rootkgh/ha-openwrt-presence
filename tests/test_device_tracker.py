@@ -8,6 +8,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.openwrt_presence.api import ObserverClient
 from custom_components.openwrt_presence.config_flow import (
     CONF_ENABLE_NEW_TRACKERS,
     SUBENTRY_TYPE_OBSERVER,
@@ -20,9 +21,13 @@ from custom_components.openwrt_presence.const import (
     DOMAIN,
 )
 from custom_components.openwrt_presence.device_tracker import OpenWrtClientTracker
-from custom_components.openwrt_presence.api import ObserverClient
 from custom_components.openwrt_presence.manager import ConnectionManager
-from custom_components.openwrt_presence.models import ObserverInfo, parse_client, parse_info, parse_snapshot
+from custom_components.openwrt_presence.models import (
+    ObserverInfo,
+    parse_client,
+    parse_info,
+    parse_snapshot,
+)
 from custom_components.openwrt_presence.presence import aggregate_presence
 from custom_components.openwrt_presence.runtime import (
     ObserverRuntimeData,
@@ -30,7 +35,7 @@ from custom_components.openwrt_presence.runtime import (
 )
 from custom_components.openwrt_presence.store import ObserverStore
 
-from .helpers import AGENT_ID, CLIENT_ID, TOKEN, client, snapshot
+from .helpers import AGENT_ID, CLIENT_ID, TOKEN, client, info, snapshot
 
 SECOND_AGENT_ID = "ffeeddccbbaa99887766554433221100"
 SUBENTRY_A = "observer-one"
