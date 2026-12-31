@@ -22,7 +22,11 @@ from custom_components.openwrt_presence.const import (
     CONF_VERIFY_SSL,
     DOMAIN,
 )
-from custom_components.openwrt_presence.device_tracker import OpenWrtClientTracker
+from custom_components.openwrt_presence.device_tracker import (
+    LegacyOpenWrtClientTracker,
+    OpenWrtClientTracker,
+    _legacy_registered_client_ids,
+)
 from custom_components.openwrt_presence.manager import ConnectionManager
 from custom_components.openwrt_presence.models import (
     ObserverInfo,
@@ -235,3 +239,29 @@ async def test_parent_entry_unloads_every_observer(hass) -> None:
 
     assert stop.await_count == 2
     assert hass.states.async_all("device_tracker") == []
+
+
+
+async def test_legacy_entry_recovers_registered_mac_clients_when_offline(hass) -> None:
+    """Retain previously registered client IDs even before the AP reconnects."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=AGENT_ID,
+        title="W1700K",
+        data=observer_data(AGENT_ID),
+    )
+    entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    registry.async_get_or_create(
+        "device_tracker",
+        DOMAIN,
+        f"{AGENT_ID}_mac:02:00:00:00:00:01",
+        config_entry=entry,
+    )
+
+    assert _legacy_registered_client_ids(hass, entry) == {
+        "mac:02:00:00:00:00:01"
+    }
+
+    tracker = LegacyOpenWrtClientTracker(entry, ObserverStore(), "mac:02:00:00:00:00:01")
+    assert tracker.unique_id == f"{AGENT_ID}_mac:02:00:00:00:00:01"

@@ -89,7 +89,7 @@ def _legacy_registered_client_ids(
         and item.platform == "openwrt_presence"
         and item.config_entry_id == entry.entry_id
         and item.unique_id.startswith(prefix)
-        and "_mac:" not in item.unique_id
+        and item.unique_id.removeprefix(prefix).startswith("mac:")
     }
 
 
@@ -162,7 +162,7 @@ def _registered_client_ids(
 ) -> set[str]:
     """Recover client IDs from this parent entry's entity registry."""
     return {
-        registry_entry.unique_id.split("_mac:", 1)[1].join(["mac:", ""])
+        f"mac:{registry_entry.unique_id.split('_mac:', 1)[1]}"
         for registry_entry in er.async_get(hass).entities.values()
         if registry_entry.domain == "device_tracker"
         and registry_entry.platform == "openwrt_presence"
