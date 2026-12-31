@@ -18,7 +18,11 @@ from custom_components.openwrt_presence.const import (
     CONF_VERIFY_SSL,
     DOMAIN,
 )
-from custom_components.openwrt_presence.models import parse_client, parse_info, parse_snapshot
+from custom_components.openwrt_presence.models import (
+    parse_client,
+    parse_info,
+    parse_snapshot,
+)
 
 from .helpers import AGENT_ID, CLIENT_ID, TOKEN, client, info, snapshot
 
