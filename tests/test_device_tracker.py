@@ -231,7 +231,6 @@ async def test_parent_entry_unloads_every_observer(hass) -> None:
         ),
         patch(
             "custom_components.openwrt_presence.ConnectionManager.async_stop",
-            autospec=True,
             new_callable=AsyncMock,
         ) as stop,
     ):
