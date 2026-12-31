@@ -146,7 +146,7 @@ entity-registry entry, but new trackers are disabled by default:
 2. Filter by the **OpenWrt Presence** integration.
 3. Select the client trackers you want and enable them.
 
-Home Assistant creates one **Client {MAC}** device for each MAC address. Under it, each AP has its own **{AP name} Presence** tracker, and there is one **Global Presence** tracker. All client trackers belong to the single parent integration entry.
+Home Assistant creates one shared device per MAC, named from the DHCP hostname when available or the MAC address otherwise. Under it, each AP has its own **{AP name} Presence** tracker, and there is one **Global Presence** tracker. Tracker display names use the DHCP hostname when available and fall back to the MAC address; the MAC-based registry identity remains unchanged. All client trackers belong to the single parent integration entry.
 
 Home Assistant 2026.7 supports associating a connection tracker with a zone in
 the entity's settings. The default associated zone is Home.
@@ -298,3 +298,13 @@ checksummed manual-install ZIP and a GitHub release; see
 - [Contributing](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)
 - [Integration package notes](custom_components/openwrt_presence/README.md)
+
+
+## Client names
+
+When the router's DHCP lease table provides a hostname for a MAC address,
+OpenWrt Presence uses that hostname as the Home Assistant device name and in
+each AP and Global Presence entity name. When DHCP has no hostname, the names
+fall back to the MAC address. The MAC remains the stable internal identity even
+when it is not shown in the display name. Hostname changes are updated from
+observer events without recreating devices or entities.
