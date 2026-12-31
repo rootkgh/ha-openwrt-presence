@@ -71,7 +71,11 @@ async def async_setup_entry(
             if info.agent_id != data[CONF_AGENT_ID]:
                 can_start = False
                 raise ObserverError("observer identity changed")
-        except (ObserverAuthError, ObserverConnectionError, ObserverNotReadyError) as err:
+        except (
+            ObserverAuthError,
+            ObserverConnectionError,
+            ObserverNotReadyError,
+        ) as err:
             _LOGGER.warning(
                 "Observer %s is not reachable during setup; its stream will retry: %s",
                 subentry.title,
