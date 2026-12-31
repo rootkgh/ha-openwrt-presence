@@ -19,6 +19,7 @@ from custom_components.openwrt_presence.device_tracker import (
     OpenWrtClientTracker,
     OpenWrtGlobalClientTracker,
     _async_migrate_legacy_global_entity_ids,
+
 )
 from custom_components.openwrt_presence.models import (
     parse_client,
@@ -42,7 +43,9 @@ def make_tracker(
     entry.add_to_hass(hass)
     store = ObserverStore()
     store.apply_snapshot(parse_snapshot(snapshot(state)), available=True)
-    return OpenWrtClientTracker(entry, store, CLIENT_ID), store
+    from custom_components.openwrt_presence.global_presence import get_global_presence
+
+    return OpenWrtClientTracker(entry, store, CLIENT_ID, get_global_presence(hass)), store
 
 
 async def test_literal_state_mapping_and_namespaced_identity(hass) -> None:
@@ -123,7 +126,9 @@ async def test_source_trackers_remain_disabled_by_default(hass) -> None:
     entry.add_to_hass(hass)
     store = ObserverStore()
     store.apply_snapshot(parse_snapshot(snapshot()), available=True)
-    tracker = OpenWrtClientTracker(entry, store, CLIENT_ID)
+    from custom_components.openwrt_presence.global_presence import get_global_presence
+
+    tracker = OpenWrtClientTracker(entry, store, CLIENT_ID, get_global_presence(hass))
 
     assert not tracker.entity_registry_enabled_default
 
