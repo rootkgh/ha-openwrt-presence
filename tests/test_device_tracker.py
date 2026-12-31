@@ -54,7 +54,9 @@ def observer_data(agent_id: str) -> dict:
     }
 
 
-def parent_entry(hass, *, two_observers: bool = True) -> MockConfigEntry:
+def parent_entry(
+    hass, *, two_observers: bool = True, enable_new_trackers: bool = True
+) -> MockConfigEntry:
     """Create the single parent entry and its independent observer subentries."""
     subentries = [
         {
@@ -80,7 +82,7 @@ def parent_entry(hass, *, two_observers: bool = True) -> MockConfigEntry:
         unique_id="openwrt_presence_parent",
         title="OpenWrt Presence",
         data={},
-        options={CONF_ENABLE_NEW_TRACKERS: True},
+        options={CONF_ENABLE_NEW_TRACKERS: enable_new_trackers},
         subentries=subentries,
     )
     entry.add_to_hass(hass)
@@ -184,7 +186,9 @@ async def test_global_presence_never_treats_offline_observer_as_absent(hass) -> 
 
 async def test_new_trackers_remain_disabled_by_default(hass) -> None:
     """New client entities respect the integration's default opt-in setting."""
-    entry = parent_entry(hass, two_observers=False)
+    entry = parent_entry(
+        hass, two_observers=False, enable_new_trackers=False
+    )
     store = ObserverStore()
     store.apply_snapshot(parse_snapshot(snapshot()), available=True)
     entry.runtime_data = OpenWrtPresenceRuntimeData(
