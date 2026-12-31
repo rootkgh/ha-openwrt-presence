@@ -95,31 +95,25 @@ class OpenWrtClientTracker(BaseScannerEntity):
         self._attr_mac_address = self._mac
 
         self._base_name = (
-            "Global Presence" if subentry_id is None
+            "Global Presence"
+            if subentry_id is None
             else f"{_observer_display_name(entry.runtime_data.observers[subentry_id])} Presence"
         )
-        self._attr_name = self._entity_name()
-
         if subentry_id is None:
-            # Include a stable MAC fallback until DHCP provides a hostname.
-            self._unique_id = f"global_mac:{self._mac.lower()}"
             self._unique_id = f"global_mac:{self._mac.lower()}"
             self._store = None
         else:
             observer = entry.runtime_data.observers[subentry_id]
-            # Keep the AP label concise and include the MAC just like the
-            # global tracker so entity-wide lists remain unambiguous.
             self._unique_id = f"{observer.info.agent_id}_mac:{self._mac.lower()}"
             self._store = observer.store
+        self._attr_name = self._entity_name()
 
     def _hostname(self) -> str | None:
         """Return the first available DHCP name shared by this client MAC."""
-        stores = self._entry.runtime_data.stores
-        if self._store is not None:
-            client = self._store.clients.get(self._client_id)
-            return client.hostname if client is not None else None
-        for store_id in sorted(stores):
-            client = stores[store_id].clients.get(self._client_id)
+        for store_id in sorted(self._entry.runtime_data.stores):
+            client = self._entry.runtime_data.stores[store_id].clients.get(
+                self._client_id
+            )
             if client is not None and client.hostname:
                 return client.hostname
         return None
@@ -176,14 +170,8 @@ class OpenWrtClientTracker(BaseScannerEntity):
         return bool(self._entry.options.get(CONF_ENABLE_NEW_TRACKERS, False))
 
     async def async_added_to_hass(self) -> None:
-        """Subscribe to every state source that affects this tracker."""
+        """Subscribe to all AP stores so DHCP names stay consistent."""
         await super().async_added_to_hass()
-        if self._store is not None:
-            self.async_on_remove(
-                self._store.subscribe_client(self._client_id, self._async_write)
-            )
-            self.async_on_remove(self._store.subscribe_availability(self._async_write))
-            return
         for observer in self._entry.runtime_data.observers.values():
             self.async_on_remove(
                 observer.store.subscribe_client(self._client_id, self._async_write)
