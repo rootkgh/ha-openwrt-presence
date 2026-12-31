@@ -65,7 +65,6 @@ def test_empty_observer_set_is_unavailable() -> None:
     assert result.is_connected is None
 
 
-
 def test_unknown_from_healthy_observer_is_not_hidden_by_offline_peer() -> None:
     """A usable unknown observation takes precedence over peer unavailability."""
     stores = {
