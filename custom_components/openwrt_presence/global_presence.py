@@ -6,7 +6,6 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import cast
 
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 
@@ -14,7 +13,6 @@ from .const import DOMAIN
 from .store import ObserverStore
 
 AddGlobalEntities = Callable[[set[str]], None]
-AddObserverEntities = Callable[[ConfigEntry, ObserverStore, set[str]], None]
 
 
 @dataclass(slots=True)
@@ -24,8 +22,6 @@ class GlobalPresenceCoordinator:
     hass: HomeAssistant
     stores: dict[str, ObserverStore] = field(default_factory=dict)
     add_callbacks: dict[str, AddGlobalEntities] = field(default_factory=dict)
-    entries: dict[str, ConfigEntry] = field(default_factory=dict)
-    add_observer_entities: AddObserverEntities | None = None
     _client_listeners: dict[str, set[Callable[[], None]]] = field(default_factory=dict)
     _store_unsubscribers: dict[str, list[Callable[[], None]]] = field(
         default_factory=dict
@@ -36,16 +32,13 @@ class GlobalPresenceCoordinator:
     def register(
         self,
         entry_id: str,
-        entry: ConfigEntry,
         store: ObserverStore,
-        add_source_entities: AddObserverEntities,
         add_entities: AddGlobalEntities,
     ) -> None:
         """Register one loaded observer and elect an entity-platform owner."""
         if entry_id in self.stores:
             return
         self.stores[entry_id] = store
-        self.entries[entry_id] = entry
         self.add_callbacks[entry_id] = add_entities
 
         @callback
@@ -66,13 +59,8 @@ class GlobalPresenceCoordinator:
         self._store_unsubscribers[entry_id] = unsubscribers
         if self._owner is None:
             self._owner = entry_id
-            self.add_observer_entities = add_source_entities
-            for observer_id, observer_store in self.stores.items():
-                self.add_observer_entities(self.entries[observer_id], observer_store, set(observer_store.clients))
             add_entities(self.known_client_ids())
         else:
-            if self.add_observer_entities is not None:
-                self.add_observer_entities(entry, store, set(store.clients))
             self.add_callbacks[self._owner](set(store.clients))
 
         # Notify existing global trackers after every observer registration.
@@ -84,10 +72,8 @@ class GlobalPresenceCoordinator:
         for unsubscribe in self._store_unsubscribers.pop(entry_id, []):
             unsubscribe()
         self.stores.pop(entry_id, None)
-        self.entries.pop(entry_id, None)
         self.add_callbacks.pop(entry_id, None)
         if self._owner == entry_id:
-            previous_owner = entry_id
             self._owner = next(iter(self.add_callbacks), None)
             if self._owner is not None:
                 registry = er.async_get(self.hass)
@@ -95,16 +81,14 @@ class GlobalPresenceCoordinator:
                     if (
                         registry_entry.domain == "device_tracker"
                         and registry_entry.platform == DOMAIN
-                        and registry_entry.config_entry_id == previous_owner
-                        and (registry_entry.unique_id.startswith("global_mac:") or "_mac:" in registry_entry.unique_id)
+                        and registry_entry.unique_id.startswith("global_mac:")
+                        and registry_entry.config_entry_id == entry_id
                     ):
-                        registry.async_update_entity(registry_entry.entity_id, config_entry_id=self._owner)
-                for observer_id, observer_store in self.stores.items():
-                    if self.add_observer_entities is not None:
-                        self.add_observer_entities(self.entries[observer_id], observer_store, set(observer_store.clients))
+                        registry.async_update_entity(
+                            registry_entry.entity_id,
+                            config_entry_id=self._owner,
+                        )
                 self.add_callbacks[self._owner](self.known_client_ids())
-            else:
-                self.add_observer_entities = None
         self._async_observer_changed()
 
     @callback
@@ -173,8 +157,6 @@ class GlobalPresenceCoordinator:
         """Add a newly discovered MAC and subscribe to its exact observer."""
         store = self.stores.get(entry_id)
         if store is not None:
-            if self.add_observer_entities is not None and entry_id in self.entries:
-                self.add_observer_entities(self.entries[entry_id], store, {client_id})
 
             @callback
             def client_changed(client_id: str = client_id) -> None:
