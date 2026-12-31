@@ -145,7 +145,9 @@ class OpenWrtClientTracker(ScannerEntity):
             self.async_on_remove(
                 observer.store.subscribe_client(self._client_id, self._async_write)
             )
-            self.async_on_remove(observer.store.subscribe_availability(self._async_write))
+            self.async_on_remove(
+                observer.store.subscribe_availability(self._async_write)
+            )
 
     @callback
     def _async_write(self) -> None:
