@@ -32,10 +32,7 @@ async def async_setup_entry(
 
     def add_client(client_id: str) -> None:
         for subentry_id in runtime.observers:
-            async_add_entities(
-                [OpenWrtClientTracker(entry, client_id, subentry_id)],
-                config_subentry_id=subentry_id,
-            )
+            async_add_entities([OpenWrtClientTracker(entry, client_id, subentry_id)])
         async_add_entities([OpenWrtClientTracker(entry, client_id, None)])
 
     for client_id in sorted(known):
@@ -203,7 +200,6 @@ class OpenWrtClientTracker(ScannerEntity):
             self._attr_unique_id = f"{observer.info.agent_id}_mac:{self._mac.lower()}"
             self._store = observer.store
             self._observer_name = observer.subentry.title
-            self._attr_config_subentry_id = subentry_id
 
     @property
     def device_info(self) -> DeviceInfo:

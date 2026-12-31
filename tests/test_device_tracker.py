@@ -145,11 +145,7 @@ async def test_parent_setup_creates_ap_and_global_trackers_on_one_client(
         f"{SECOND_AGENT_ID}_{CLIENT_ID}",
         "global_mac:02:00:00:00:00:01",
     }
-    assert {item.config_subentry_id for item in tracker_entries} == {
-        None,
-        SUBENTRY_A,
-        SUBENTRY_B,
-    }
+    assert {item.config_subentry_id for item in tracker_entries} == {None}
     assert start.await_count == 2
 
 
