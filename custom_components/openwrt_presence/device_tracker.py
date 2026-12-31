@@ -17,6 +17,18 @@ from .presence import aggregate_presence
 PARALLEL_UPDATES = 0
 
 
+def _observer_display_name(observer: object) -> str:
+    """Return a concise AP label instead of a raw Zeroconf service FQDN."""
+    title = observer.subentry.title.strip()
+    suffix = "._openwrt-presence-agent._tcp.local."
+    if title.endswith(suffix):
+        title = title[: -len(suffix)]
+    prefix = "openwrt-presence-agent-"
+    if title.startswith(prefix):
+        return f"AP {title[len(prefix):]}"
+    return title
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: OpenWrtPresenceConfigEntry,
@@ -89,7 +101,10 @@ class OpenWrtClientTracker(BaseScannerEntity):
             self._store = None
         else:
             observer = entry.runtime_data.observers[subentry_id]
-            self._attr_name = f"{observer.subentry.title} Presence"
+            # Keep the AP label concise and include the MAC just like the
+            # global tracker so entity-wide lists remain unambiguous.
+            ap_name = _observer_display_name(observer)
+            self._attr_name = f"{ap_name} Presence ({self._mac})"
             self._unique_id = f"{observer.info.agent_id}_mac:{self._mac.lower()}"
             self._store = observer.store
 
