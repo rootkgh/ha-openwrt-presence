@@ -241,7 +241,6 @@ async def test_parent_entry_unloads_every_observer(hass) -> None:
     assert hass.states.async_all("device_tracker") == []
 
 
-
 async def test_legacy_entry_recovers_registered_mac_clients_when_offline(hass) -> None:
     """Retain previously registered client IDs even before the AP reconnects."""
     entry = MockConfigEntry(
