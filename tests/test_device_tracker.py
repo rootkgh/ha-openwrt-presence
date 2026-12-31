@@ -217,11 +217,14 @@ async def test_unreachable_observer_does_not_block_other_ap(hass) -> None:
 
 async def test_zeroconf_service_name_is_shortened_in_tracker(hass) -> None:
     """Raw Zeroconf FQDNs are shortened before appearing in entity names."""
-    entry = _parent_entry(hass)
+    entry = _parent_entry(
+        hass,
+        first_title="openwrt-presence-agent-8a557fd2._openwrt-presence-agent._tcp.local.",
+    )
     from custom_components.openwrt_presence.device_tracker import _observer_display_name
 
     first = entry.subentries["observer-one"]
-    assert _observer_display_name(SimpleNamespace(subentry=first)) == "W1700K"
+    assert _observer_display_name(SimpleNamespace(subentry=first)) == "AP 8a557fd2"
     zeroconf_observer = SimpleNamespace(
         subentry=SimpleNamespace(
             title="openwrt-presence-agent-8a557fd2._openwrt-presence-agent._tcp.local."
@@ -259,6 +262,6 @@ async def test_zeroconf_service_name_is_shortened_in_tracker(hass) -> None:
     state = hass.states.get(entity_id)
     assert state is not None
     assert state.attributes["friendly_name"] == (
-        "W1700K Presence (02:00:00:00:00:01)"
+        "Client 02:00:00:00:00:01 AP 8a557fd2 Presence (02:00:00:00:00:01)"
     )
     assert await hass.config_entries.async_unload(entry.entry_id)
