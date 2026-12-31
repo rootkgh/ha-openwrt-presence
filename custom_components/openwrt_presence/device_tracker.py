@@ -58,7 +58,6 @@ def _async_setup_legacy_trackers(
     store: ObserverStore,
 ) -> None:
     """Preserve the old one-entry/one-observer entity identity and behavior."""
-    _async_migrate_legacy_entity_ids(hass, entry)
     known = set(store.clients) | _legacy_registered_client_ids(hass, entry)
 
     def add_client(client_id: str) -> None:
