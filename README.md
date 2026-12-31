@@ -303,8 +303,8 @@ checksummed manual-install ZIP and a GitHub release; see
 ## Client names
 
 When the router's DHCP lease table provides a hostname for a MAC address,
-OpenWrt Presence displays it alongside the MAC address in the Home Assistant
-device name and each AP and Global Presence entity name. The MAC remains visible
-for disambiguation and is always the stable identity; when DHCP has no hostname,
-the names fall back to the MAC. Hostname changes are updated from observer
-events without recreating devices or entities.
+OpenWrt Presence uses that hostname as the Home Assistant device name and in
+each AP and Global Presence entity name. When DHCP has no hostname, the names
+fall back to the MAC address. The MAC remains the stable internal identity even
+when it is not shown in the display name. Hostname changes are updated from
+observer events without recreating devices or entities.
