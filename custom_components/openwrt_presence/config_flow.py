@@ -350,9 +350,10 @@ class OpenWrtPresenceObserverSubentryFlow(config_entries.ConfigSubentryFlow):
             else:
                 if agent_id != subentry.unique_id:
                     return self.async_abort(reason="unique_id_mismatch")
-                observer_name = str(
-                    candidate.get(CONF_OBSERVER_NAME, subentry.title)
-                ).strip() or subentry.title
+                observer_name = (
+                    str(candidate.get(CONF_OBSERVER_NAME, subentry.title)).strip()
+                    or subentry.title
+                )
                 return self.async_update_and_abort(
                     entry,
                     subentry,
