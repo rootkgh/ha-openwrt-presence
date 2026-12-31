@@ -29,6 +29,7 @@ async def async_setup_entry(
     """Set up all known clients and retain dynamic discovery."""
     store = entry.runtime_data.store
     _async_migrate_legacy_entity_ids(hass, entry)
+    _async_migrate_legacy_global_entity_ids(hass)
     known = set(store.clients) | _registered_client_ids(hass, entry)
 
     def entity(client_id: str) -> OpenWrtClientTracker:
@@ -119,6 +120,33 @@ def _async_migrate_legacy_entity_ids(
         registry.async_update_entity(
             current_id,
             new_entity_id=f"{old_id}_ap_{ap_suffix}",
+        )
+
+
+@callback
+def _async_migrate_legacy_global_entity_ids(hass: HomeAssistant) -> None:
+    """Shorten only known integration-generated global entity IDs."""
+    registry = er.async_get(hass)
+    for registry_entry in tuple(registry.entities.values()):
+        if (
+            registry_entry.domain != "device_tracker"
+            or registry_entry.platform != "openwrt_presence"
+            or not registry_entry.unique_id.startswith("global_mac:")
+        ):
+            continue
+        mac = registry_entry.unique_id.removeprefix("global_mac:")
+        mac_slug = mac.lower().replace(":", "_")
+        generated_ids = {
+            f"device_tracker.global_presence_{mac_slug}",
+            f"device_tracker.openwrt_presence_global_mac_{mac_slug}",
+        }
+        current_id = registry_entry.entity_id
+        # Do not touch IDs that a user has renamed or manually customized.
+        if current_id not in generated_ids:
+            continue
+        registry.async_update_entity(
+            current_id,
+            new_entity_id=f"device_tracker.client_{mac_slug}_global_presence",
         )
 
 
