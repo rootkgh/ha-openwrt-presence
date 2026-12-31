@@ -273,3 +273,105 @@ async def test_zeroconf_service_name_is_shortened_in_tracker(hass) -> None:
         "02:00:00:00:00:01 AP 8a557fd2 Presence"
     )
     assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_hostname_from_primary_observer_updates_all_ap_names(hass) -> None:
+    """A hostname from the primary DHCP observer is shared by every AP."""
+    entry = _parent_entry(hass)
+
+    async def start_with_snapshot(manager, *, wait_for_snapshot=True) -> None:
+        manager._store.apply_snapshot(
+            parse_snapshot(snapshot("present")), available=True
+        )
+
+    with (
+        patch(
+            "custom_components.openwrt_presence.ObserverClient.async_get_info",
+            side_effect=[
+                parse_info(info()),
+                parse_info({**info(), "agent_id": SECOND_AGENT_ID}),
+            ],
+        ),
+        patch(
+            "custom_components.openwrt_presence.ConnectionManager.async_start",
+            autospec=True,
+            side_effect=start_with_snapshot,
+        ),
+    ):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+    primary = entry.runtime_data.observers["observer-one"].store
+    secondary = entry.runtime_data.observers["observer-two"].store
+    primary.update_client(
+        parse_client({**client("present"), "hostname": "Galaxy-S24"}),
+        sequence=5,
+    )
+    secondary.update_client(
+        parse_client({**client("present"), "hostname": "Old-Device-Name"}),
+        sequence=5,
+    )
+    await hass.async_block_till_done()
+
+    registry = er.async_get(hass)
+    ap2_entity_id = registry.async_get_entity_id(
+        "device_tracker", DOMAIN, f"{SECOND_AGENT_ID}_{CLIENT_ID}"
+    )
+    assert ap2_entity_id is not None
+    ap2_state = hass.states.get(ap2_entity_id)
+    assert ap2_state is not None
+    assert ap2_state.attributes["friendly_name"] == "Galaxy-S24 BE5000 Presence"
+
+    device = dr.async_get(hass).async_get_device(
+        connections={(dr.CONNECTION_NETWORK_MAC, "02:00:00:00:00:01")}
+    )
+    assert device is not None
+    assert device.name == "Galaxy-S24"
+
+    primary.update_client(
+        parse_client({**client("present"), "hostname": "Galaxy-S25"}),
+        sequence=6,
+    )
+    await hass.async_block_till_done()
+    assert (
+        dr.async_get(hass)
+        .async_get_device(
+            connections={(dr.CONNECTION_NETWORK_MAC, "02:00:00:00:00:01")}
+        )
+        .name
+        == "Galaxy-S25"
+    )
+    assert hass.states.get(ap2_entity_id).attributes["friendly_name"] == (
+        "Galaxy-S25 BE5000 Presence"
+    )
+
+    primary.update_client(parse_client(client("present")), sequence=7)
+    await hass.async_block_till_done()
+    # When the preferred observer loses its hostname, use the next observer.
+    assert (
+        dr.async_get(hass)
+        .async_get_device(
+            connections={(dr.CONNECTION_NETWORK_MAC, "02:00:00:00:00:01")}
+        )
+        .name
+        == "Old-Device-Name"
+    )
+    assert hass.states.get(ap2_entity_id).attributes["friendly_name"] == (
+        "Old-Device-Name BE5000 Presence"
+    )
+
+    secondary.update_client(parse_client(client("present")), sequence=6)
+    await hass.async_block_till_done()
+    assert (
+        dr.async_get(hass)
+        .async_get_device(
+            connections={(dr.CONNECTION_NETWORK_MAC, "02:00:00:00:00:01")}
+        )
+        .name
+        == "02:00:00:00:00:01"
+    )
+    assert hass.states.get(ap2_entity_id).attributes["friendly_name"] == (
+        "02:00:00:00:00:01 BE5000 Presence"
+    )
+
+    assert await hass.config_entries.async_unload(entry.entry_id)

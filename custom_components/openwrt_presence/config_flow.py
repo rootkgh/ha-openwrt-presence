@@ -350,11 +350,20 @@ class OpenWrtPresenceObserverSubentryFlow(config_entries.ConfigSubentryFlow):
             else:
                 if agent_id != subentry.unique_id:
                     return self.async_abort(reason="unique_id_mismatch")
-                return self.async_update_and_abort(
-                    entry, subentry, data=data, unique_id=agent_id
+                observer_name = (
+                    str(candidate.get(CONF_OBSERVER_NAME, subentry.title)).strip()
+                    or subentry.title
                 )
+                return self.async_update_and_abort(
+                    entry,
+                    subentry,
+                    data=data,
+                    unique_id=agent_id,
+                    title=observer_name,
+                )
+        defaults = {**dict(subentry.data), CONF_OBSERVER_NAME: subentry.title}
         return self.async_show_form(
             step_id="reconfigure",
-            data_schema=_schema(user_input or dict(subentry.data), include_name=False),
+            data_schema=_schema(user_input or defaults),
             errors=errors,
         )
