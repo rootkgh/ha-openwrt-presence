@@ -232,6 +232,8 @@ def build_migration_inventory(
             {
                 "entity_id": item.entity_id,
                 "unique_id": item.unique_id,
+                "platform": item.platform,
+                "domain": item.domain,
                 "config_entry_id": item.config_entry_id,
                 "config_subentry_id": getattr(item, "config_subentry_id", None),
                 "device_id": item.device_id,
@@ -253,6 +255,16 @@ def build_migration_inventory(
                 "name": device_by_id[device_id].name,
                 "name_by_user": getattr(device_by_id[device_id], "name_by_user", None),
                 "area_id": device_by_id[device_id].area_id,
+                "config_entry_ids": sorted(device_by_id[device_id].config_entries),
+                "config_subentry_ids": sorted(
+                    getattr(device_by_id[device_id], "config_subentries", {}).keys()
+                ),
+                "identifiers": sorted(
+                    [list(value) for value in device_by_id[device_id].identifiers]
+                ),
+                "connections": sorted(
+                    [list(value) for value in device_by_id[device_id].connections]
+                ),
                 "disabled_by": (
                     device_by_id[device_id].disabled_by.value
                     if getattr(device_by_id[device_id], "disabled_by", None) is not None
@@ -263,6 +275,9 @@ def build_migration_inventory(
                 "sw_version": getattr(device_by_id[device_id], "sw_version", None),
                 "hw_version": getattr(device_by_id[device_id], "hw_version", None),
                 "labels": sorted(getattr(device_by_id[device_id], "labels", set())),
+                "entity_ids": sorted(
+                    item.entity_id for item in entities if item.device_id == device_id
+                ),
             }
             for device_id in sorted(source_device_ids & device_by_id.keys())
         ],
@@ -376,3 +391,35 @@ async def async_build_migration_inventory(hass: HomeAssistant) -> dict[str, Any]
     devices = list(dr.async_get(hass).devices)
     entities = list(er.async_get(hass).entities.values())
     return build_migration_inventory(entries, devices, entities)
+
+def build_migration_preflight(
+    inventory: dict[str, Any], reviewed_fingerprint: str
+) -> dict[str, Any]:
+    """Describe whether a reviewed plan is still current; never mutate registries."""
+    current_fingerprint = inventory.get("snapshot_fingerprint")
+    reasons: list[str] = []
+    if inventory.get("status") == "blocked":
+        reasons.append("inventory_blocked")
+    if not reviewed_fingerprint or current_fingerprint != reviewed_fingerprint:
+        reasons.append("snapshot_changed_or_unreviewed")
+    if any(item.get("status") == "blocked" for item in inventory.get("merge_plan", [])):
+        reasons.append("client_merge_blocked")
+    return {
+        "schema_version": 1,
+        "mode": "preflight_only",
+        "ready_for_execution": not reasons,
+        "mutation_performed": False,
+        "reviewed_fingerprint": reviewed_fingerprint or None,
+        "current_fingerprint": current_fingerprint,
+        "blocked_reasons": reasons,
+        "required_safeguards": [
+            "create_and_verify_full_registry_backup",
+            "write_durable_migration_journal_before_mutation",
+            "apply_one_idempotent_registry_change_at_a_time",
+            "verify_each_change_against_expected_state",
+            "rollback_from_journal_on_any_failure",
+            "retain_legacy_config_entries_until_parent_runtime_verified",
+            "require_separate_explicit_cleanup_confirmation",
+        ],
+    }
+\n
