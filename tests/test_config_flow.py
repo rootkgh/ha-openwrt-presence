@@ -10,6 +10,7 @@ from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.data_entry_flow import FlowResultType
 
 from custom_components.openwrt_presence.config_flow import (
+    CONF_OBSERVER_NAME,
     CONF_PARENT_ENTRY_UNIQUE_ID,
     SUBENTRY_TYPE_OBSERVER,
 )
@@ -207,3 +208,51 @@ async def test_zeroconf_discovery_joins_existing_parent(hass) -> None:
         AGENT_ID,
         second_id,
     }
+
+async def test_reconfigure_observer_can_change_ap_name(hass) -> None:
+    """The observer reconfigure flow updates the subentry display title."""
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=CONF_PARENT_ENTRY_UNIQUE_ID,
+        data={},
+    )
+    entry.add_to_hass(hass)
+    hass.config_entries.async_add_subentry(
+        entry,
+        ConfigSubentry(
+            data=MappingProxyType(DATA),
+            subentry_type=SUBENTRY_TYPE_OBSERVER,
+            title="Observer one",
+            unique_id=AGENT_ID,
+            subentry_id="observer-one",
+        ),
+    )
+
+    with patch(
+        "custom_components.openwrt_presence.config_flow._validate_input",
+        AsyncMock(return_value=(DATA, AGENT_ID)),
+    ):
+        result = await hass.config_entries.subentries.async_init(
+            (entry.entry_id, SUBENTRY_TYPE_OBSERVER),
+            context={
+                "source": config_entries.SOURCE_RECONFIGURE,
+                "subentry_id": "observer-one",
+            },
+        )
+        assert result["type"] is FlowResultType.FORM
+        assert result["step_id"] == "reconfigure"
+
+        result = await hass.config_entries.subentries.async_configure(
+            result["flow_id"],
+            {
+                **INPUT,
+                CONF_TOKEN: "",
+                CONF_OBSERVER_NAME: "W1700K",
+            },
+        )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
+    assert entry.subentries["observer-one"].title == "W1700K"
