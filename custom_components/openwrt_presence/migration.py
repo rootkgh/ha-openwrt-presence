@@ -441,7 +441,8 @@ def build_migration_preflight(
             "require_separate_explicit_cleanup_confirmation",
         ],
     }
-\n
+
+
 
 def build_migration_journal_proposal(
     inventory: dict[str, Any],
@@ -494,4 +495,4 @@ def build_migration_journal_proposal(
             "or config entry has been changed."
         ),
     }
-\n
+
