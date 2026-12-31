@@ -247,8 +247,8 @@ class OpenWrtPresenceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         defaults = user_input or self._discovery
         return self.async_show_form(
             step_id="user",
-            data_schema=_schema(defaults),
-            errors=errors,  # type: ignore[arg-type]
+            data_schema=_schema(defaults),  # type: ignore[arg-type]
+            errors=errors,
         )
 
     async def async_step_reauth(
