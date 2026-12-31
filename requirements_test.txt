@@ -1,7 +1,5 @@
-# pytest-homeassistant-custom-component patches habluetooth.util.recover_adapter,
-# which habluetooth 10.0.0 removed (MatthewFlamm/pytest-homeassistant-custom-component#263).
-habluetooth<10
-homeassistant==2026.12.4
+# Keep the Home Assistant test helpers aligned with the HA release.
+pytest-homeassistant==2026.12.3
 mypy==2.5.0
 pytest-homeassistant-custom-component==0.13.347
 ruff==0.17.8
