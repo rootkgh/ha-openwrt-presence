@@ -121,12 +121,12 @@ class OpenWrtClientTracker(BaseScannerEntity):
     def _device_name(self) -> str:
         """Keep the DHCP hostname and MAC together on the shared device."""
         hostname = self._hostname()
-        return f"{hostname} ({self._mac})" if hostname else f"Client {self._mac}"
+        return hostname or self._mac
 
     def _entity_name(self) -> str:
         """Build a display name with both DHCP hostname and stable MAC."""
         hostname = self._hostname()
-        identity = f"{hostname}, {self._mac}" if hostname else self._mac
+        identity = hostname or self._mac
         return f"{self._base_name} ({identity})"
 
     @property
