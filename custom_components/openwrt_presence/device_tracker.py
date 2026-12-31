@@ -16,6 +16,11 @@ from .store import ObserverStore
 PARALLEL_UPDATES = 0
 
 
+def _observer_id(entry: OpenWrtPresenceConfigEntry) -> str:
+    """Return a stable observer identifier for entity registry IDs."""
+    return entry.unique_id or entry.entry_id
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: OpenWrtPresenceConfigEntry,
@@ -63,7 +68,7 @@ def _registered_client_ids(
 ) -> set[str]:
     """Return clients retained in the entity registry across restarts."""
     registry = er.async_get(hass)
-    unique_id_prefix = f"{entry.unique_id}_mac:"
+    unique_id_prefix = f"{_observer_id(entry)}_mac:"
     return {
         registry_entry.unique_id.removeprefix(f"{entry.unique_id}_")
         for registry_entry in registry.entities.values()
@@ -85,10 +90,10 @@ def _async_migrate_legacy_entity_ids(
     the exact generated form used by the first integration release.
     """
     registry = er.async_get(hass)
-    legacy_prefix = f"device_tracker.openwrt_presence_{entry.unique_id}_mac_"
+    legacy_prefix = f"device_tracker.openwrt_presence_{_observer_id(entry)}_mac_"
     shortened_prefix = "device_tracker.client_"
-    unique_id_prefix = f"{entry.unique_id}_mac:"
-    ap_suffix = entry.unique_id[:8].lower()
+    unique_id_prefix = f"{_observer_id(entry)}_mac:"
+    ap_suffix = _observer_id(entry)[:8].lower()
 
     for registry_entry in list(registry.entities.values()):
         if (
@@ -136,7 +141,7 @@ class OpenWrtClientTracker(ScannerEntity):
         self._mac = client_id.removeprefix("mac:").upper()
         # Include a stable observer suffix so identical clients on separate APs
         # receive distinct Home Assistant entity IDs.
-        self._attr_name = f"AP {entry.unique_id[:8].lower()}"
+        self._attr_name = f"AP {_observer_id(entry)[:8].lower()}"
         self._attr_mac_address = self._mac
 
     @property  # type: ignore[misc]
@@ -150,7 +155,7 @@ class OpenWrtClientTracker(ScannerEntity):
     @property
     def unique_id(self) -> str:
         """Namespace registry identity by observer and client."""
-        return f"{self._entry.unique_id}_{self._client_id}"
+        return f"{_observer_id(self._entry)}_{self._client_id}"
 
     @property
     def available(self) -> bool:
