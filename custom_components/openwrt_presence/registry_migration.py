@@ -203,14 +203,9 @@ def async_migrate_legacy_registries(
                 new_config_subentry_id=None,
             )
 
-    # Move all entities off duplicate client devices before deleting them.
-    # Otherwise device removal would silently delete those entities.
-    for device_id in duplicate_client_devices:
-        device_registry.async_update_device(
-            device_id,
-            new_config_entry_id=parent_entry.entry_id,
-            new_config_subentry_id=None,
-        )
+    # Duplicate devices remain owned by their legacy entries until all
+    # entity references have been redirected. Moving them first would create
+    # duplicate MAC connections inside the parent entry.
 
     for registry_entry, destination_device_id, subentry_id in entity_moves:
         entity_registry.async_update_entity(
