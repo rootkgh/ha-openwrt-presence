@@ -40,7 +40,9 @@ def _observer_data(agent_id: str, host: str) -> dict:
     }
 
 
-def _parent_entry(hass) -> MockConfigEntry:
+def _parent_entry(
+    hass, *, first_title: str = "W1700K"
+) -> MockConfigEntry:
     entry = MockConfigEntry(
         domain=DOMAIN,
         unique_id="openwrt_presence_parent",
@@ -50,7 +52,7 @@ def _parent_entry(hass) -> MockConfigEntry:
     )
     entry.add_to_hass(hass)
     for agent_id, host, title, subentry_id in (
-        (AGENT_ID, "router.local", "W1700K", "observer-one"),
+        (AGENT_ID, "router.local", first_title, "observer-one"),
         (SECOND_AGENT_ID, "be5000.local", "BE5000", "observer-two"),
     ):
         hass.config_entries.async_add_subentry(
@@ -142,8 +144,10 @@ async def test_two_aps_create_one_client_device_and_three_trackers(hass) -> None
         if not item.unique_id.startswith("global_mac:")
     }
     assert source_names == {
-        "W1700K Presence (Galaxy-S24, 02:00:00:00:00:01)",
-        "BE5000 Presence (Galaxy-S24, 02:00:00:00:00:01)",
+        "Galaxy-S24 (02:00:00:00:00:01) W1700K Presence "
+        "(Galaxy-S24, 02:00:00:00:00:01)",
+        "Galaxy-S24 (02:00:00:00:00:01) BE5000 Presence "
+        "(Galaxy-S24, 02:00:00:00:00:01)",
     }
 
     assert await hass.config_entries.async_unload(entry.entry_id)
@@ -228,9 +232,12 @@ async def test_unreachable_observer_does_not_block_other_ap(hass) -> None:
 
 async def test_zeroconf_service_name_is_shortened_in_tracker(hass) -> None:
     """Raw Zeroconf FQDNs are shortened before appearing in entity names."""
-    entry = _parent_entry(hass)
-    first = entry.subentries["observer-one"]
-    first.title = "openwrt-presence-agent-8a557fd2._openwrt-presence-agent._tcp.local."
+    entry = _parent_entry(
+        hass,
+        first_title=(
+            "openwrt-presence-agent-8a557fd2._openwrt-presence-agent._tcp.local."
+        ),
+    )
 
     async def start_with_snapshot(manager, *, wait_for_snapshot=True) -> None:
         manager._store.apply_snapshot(
