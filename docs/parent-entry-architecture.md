@@ -293,3 +293,14 @@ been changed, and no migration can proceed from this helper alone. Before
 wiring it into migration, tests must cover failure cleanup and symlink/path
 handling, and restoration must be validated in an isolated Home Assistant
 instance. Backup retention and explicit cleanup also remain unimplemented.
+
+
+A companion `verify_secure_migration_backup` helper now verifies an existing
+backup using a no-follow file open, regular-file and permission checks, the
+expected SHA-256 digest, and required payload metadata. It returns metadata
+only and explicitly reports `restore_applied=false`. This is integrity
+verification, not a restore operation: it does not deserialize registry
+records into Home Assistant or write any registry. Tests cover successful
+verification, content tampering, and unsafe file permissions. A complete
+restore/rollback still requires an isolated HA integration test harness and
+must remain separate from the live migration path.
