@@ -163,3 +163,48 @@ def test_inventory_blocks_one_device_assigned_to_multiple_client_macs():
 
     assert report["status"] == "blocked"
     assert "device_shared_by_multiple_clients" in report["blocked_reasons"]
+
+def test_inventory_captures_user_metadata_needed_for_preservation():
+    entity = _entity("device_tracker.phone", "entry-a", "device-a")
+    entity.name = "Family phone"
+    entity.original_name = "Phone"
+    entity.icon = "mdi:cellphone"
+    entity.original_icon = None
+    entity.labels = {"family", "mobile"}
+    entity.area_id = "living-room"
+    entity.disabled_by = SimpleNamespace(value="user")
+
+    device = _device("device-a", {"entry-a"})
+    device.name_by_user = "My phone"
+    device.disabled_by = SimpleNamespace(value="user")
+    device.manufacturer = "Example"
+    device.model = "Phone X"
+    device.sw_version = "1.0"
+    device.hw_version = "rev-a"
+    device.serial_number = "serial-redacted-by-test"
+    device.labels = {"personal"}
+
+    report = build_migration_inventory(
+        [_entry("entry-a", "observer-a")],
+        [device],
+        [entity],
+    )
+
+    assert report["clients"][0]["entity_metadata"] == [
+        {
+            "entity_id": "device_tracker.phone",
+            "name": "Family phone",
+            "original_name": "Phone",
+            "icon": "mdi:cellphone",
+            "original_icon": None,
+            "disabled_by": "user",
+            "area_id": "living-room",
+            "labels": ["family", "mobile"],
+        }
+    ]
+    assert report["devices"][0]["name_by_user"] == "My phone"
+    assert report["devices"][0]["disabled_by"] == "user"
+    assert report["devices"][0]["manufacturer"] == "Example"
+    assert report["devices"][0]["model"] == "Phone X"
+    assert report["devices"][0]["labels"] == ["personal"]
+
