@@ -10,8 +10,8 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import OpenWrtPresenceConfigEntry
 from .config_flow import CONF_ENABLE_NEW_TRACKERS
-from .presence import aggregate_presence
 from .const import DOMAIN
+from .presence import aggregate_presence
 from .store import ObserverStore
 
 PARALLEL_UPDATES = 0
