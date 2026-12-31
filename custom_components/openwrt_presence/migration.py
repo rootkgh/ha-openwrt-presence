@@ -260,10 +260,10 @@ def build_migration_inventory(
                     getattr(device_by_id[device_id], "config_subentries", {}).keys()
                 ),
                 "identifiers": sorted(
-                    [list(value) for value in device_by_id[device_id].identifiers]
+                    [list(value) for value in getattr(device_by_id[device_id], 'identifiers', set())]
                 ),
                 "connections": sorted(
-                    [list(value) for value in device_by_id[device_id].connections]
+                    [list(value) for value in getattr(device_by_id[device_id], 'connections', set())]
                 ),
                 "disabled_by": (
                     device_by_id[device_id].disabled_by.value
