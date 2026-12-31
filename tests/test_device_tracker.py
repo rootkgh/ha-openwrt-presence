@@ -115,6 +115,16 @@ async def test_two_aps_create_one_client_device_and_three_trackers(hass) -> None
     }
     assert {item.config_subentry_id for item in entities} == {None}
 
+    global_registry_entry = next(
+        item for item in entities if item.unique_id.startswith("global_mac:")
+    )
+    global_state = hass.states.get(global_registry_entry.entity_id)
+    assert global_state is not None
+    assert (
+        "Global Presence (02:00:00:00:00:01)"
+        in global_state.attributes["friendly_name"]
+    )
+
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
