@@ -142,6 +142,24 @@ def async_migrate_legacy_registries(
                 )
             entity_moves.append((registry_entry, canonical_clients[mac].id, None))
 
+    # A client device can have entities from other integrations attached
+    # to it. Those entities must be redirected too before the duplicate device
+    # is removed; their config-entry ownership must remain unchanged.
+    foreign_entity_moves: list[tuple[str, str]] = []
+    canonical_by_duplicate_id = {
+        duplicate_id: canonical_clients[mac].id
+        for mac, candidates in client_devices.items()
+        for candidate in candidates
+        if candidate.id != canonical_clients[mac].id
+        for duplicate_id in (candidate.id,)
+    }
+    for duplicate_id, canonical_id in canonical_by_duplicate_id.items():
+        for registry_entry in er.async_entries_for_device(
+            entity_registry, duplicate_id, include_disabled_entities=True
+        ):
+            if registry_entry.platform != DOMAIN:
+                foreign_entity_moves.append((registry_entry.entity_id, canonical_id))
+
     # All destinations are now validated. Merge duplicate metadata only
     # after preflight so a mapping error cannot leave a partially changed registry.
     for mac, canonical in canonical_clients.items():
@@ -199,6 +217,12 @@ def async_migrate_legacy_registries(
             registry_entry.entity_id,
             config_entry_id=parent_entry.entry_id,
             config_subentry_id=subentry_id,
+            device_id=destination_device_id,
+        )
+
+    for entity_id, destination_device_id in foreign_entity_moves:
+        entity_registry.async_update_entity(
+            entity_id,
             device_id=destination_device_id,
         )
 
