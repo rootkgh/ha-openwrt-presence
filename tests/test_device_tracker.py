@@ -18,9 +18,9 @@ from custom_components.openwrt_presence.const import (
     CONF_VERIFY_SSL,
     DOMAIN,
 )
-from custom_components.openwrt_presence.models import parse_info, parse_snapshot
+from custom_components.openwrt_presence.models import parse_client, parse_info, parse_snapshot
 
-from .helpers import AGENT_ID, CLIENT_ID, TOKEN, info, snapshot
+from .helpers import AGENT_ID, CLIENT_ID, TOKEN, client, info, snapshot
 
 SECOND_AGENT_ID = "ffeeddccbbaa99887766554433221100"
 
@@ -88,6 +88,13 @@ async def test_two_aps_create_one_client_device_and_three_trackers(hass) -> None
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
 
+    for observer in entry.runtime_data.observers.values():
+        observer.store.update_client(
+            parse_client({**client("present"), "hostname": "Galaxy-S24"}),
+            sequence=5,
+        )
+    await hass.async_block_till_done()
+
     trackers = hass.states.async_all("device_tracker")
     assert len(trackers) == 3
     assert all(item.state == STATE_HOME for item in trackers)
@@ -96,7 +103,7 @@ async def test_two_aps_create_one_client_device_and_three_trackers(hass) -> None
         connections={(dr.CONNECTION_NETWORK_MAC, "02:00:00:00:00:01")}
     )
     assert device is not None
-    assert device.name == "Client 02:00:00:00:00:01"
+    assert device.name == "Galaxy-S24"
 
     registry = er.async_get(hass)
     entities = [
@@ -121,7 +128,7 @@ async def test_two_aps_create_one_client_device_and_three_trackers(hass) -> None
     global_state = hass.states.get(global_registry_entry.entity_id)
     assert global_state is not None
     assert (
-        "Global Presence (02:00:00:00:00:01)"
+        "Global Presence (Galaxy-S24)"
         in global_state.attributes["friendly_name"]
     )
 
@@ -131,8 +138,8 @@ async def test_two_aps_create_one_client_device_and_three_trackers(hass) -> None
         if not item.unique_id.startswith("global_mac:")
     }
     assert source_names == {
-        "W1700K Presence (02:00:00:00:00:01)",
-        "BE5000 Presence (02:00:00:00:00:01)",
+        "W1700K Presence (Galaxy-S24)",
+        "BE5000 Presence (Galaxy-S24)",
     }
 
     assert await hass.config_entries.async_unload(entry.entry_id)
