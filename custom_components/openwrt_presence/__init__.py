@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.exceptions import (
     ConfigEntryAuthFailed,
     ConfigEntryNotReady,
@@ -28,8 +29,10 @@ from .const import (
     CONF_VERIFY_SSL,
     DOMAIN,
     PLATFORMS,
+    SERVICE_MIGRATION_PREVIEW,
 )
 from .manager import ConnectionManager
+from .migration import async_build_migration_inventory
 from .models import ObserverInfo, ProtocolError, UnsupportedObserverError
 from .runtime import ObserverRuntimeData, OpenWrtPresenceRuntimeData
 from .store import ObserverStore
@@ -37,6 +40,21 @@ from .store import ObserverStore
 _LOGGER = logging.getLogger(__name__)
 
 type OpenWrtPresenceConfigEntry = ConfigEntry[OpenWrtPresenceRuntimeData]
+
+
+async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
+    """Register the read-only migration preview service."""
+
+    async def async_migration_preview(_call: ServiceCall) -> dict[str, Any]:
+        return await async_build_migration_inventory(hass)
+
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_MIGRATION_PREVIEW,
+        async_migration_preview,
+        supports_response=SupportsResponse.ONLY,
+    )
+    return True
 
 
 async def async_reload_entry(

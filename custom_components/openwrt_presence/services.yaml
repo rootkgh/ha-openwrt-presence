@@ -1,0 +1,3 @@
+migration_preview:
+  name: Preview legacy migration
+  description: Generate a read-only inventory of legacy OpenWrt Presence entries, devices, and entities. This service never changes registries or configuration.
