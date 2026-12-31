@@ -129,6 +129,7 @@ def build_migration_inventory(
             "conflicting_device_metadata_fields": [
                 field
                 for field in (
+                    "name",
                     "name_by_user",
                     "area_id",
                     "disabled_by",
@@ -150,7 +151,23 @@ def build_migration_inventory(
                     - {None}
                 )
                 > 1
-            ],
+            ]
+            + (
+                ["labels"]
+                if len(
+                    {
+                        tuple(sorted(getattr(device_by_id[device_id], "labels", set())))
+                        for device_id in {
+                            item.device_id
+                            for item in grouped
+                            if item.device_id is not None
+                        }
+                        if device_id in device_by_id
+                    }
+                )
+                > 1
+                else []
+            ),
             "entity_metadata": [
                 {
                     "entity_id": item.entity_id,
@@ -400,6 +417,8 @@ def build_migration_preflight(
     reasons: list[str] = []
     if inventory.get("status") == "blocked":
         reasons.append("inventory_blocked")
+    if inventory.get("legacy_entry_count", 0) < 1:
+        reasons.append("no_legacy_entries_to_migrate")
     if not reviewed_fingerprint or current_fingerprint != reviewed_fingerprint:
         reasons.append("snapshot_changed_or_unreviewed")
     if any(item.get("status") == "blocked" for item in inventory.get("merge_plan", [])):
