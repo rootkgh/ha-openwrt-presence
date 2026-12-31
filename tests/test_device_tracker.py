@@ -219,10 +219,7 @@ async def test_zeroconf_service_name_is_shortened_in_tracker(hass) -> None:
     """Raw Zeroconf FQDNs are shortened before appearing in entity names."""
     entry = _parent_entry(hass)
     first = entry.subentries["observer-one"]
-    first.title = (
-        "openwrt-presence-agent-8a557fd2."
-        "_openwrt-presence-agent._tcp.local."
-    )
+    first.title = "openwrt-presence-agent-8a557fd2._openwrt-presence-agent._tcp.local."
 
     async def start_with_snapshot(manager, *, wait_for_snapshot=True) -> None:
         manager._store.apply_snapshot(
