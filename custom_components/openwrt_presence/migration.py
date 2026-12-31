@@ -30,9 +30,17 @@ def build_migration_inventory(
         observer_id for observer_id, count in Counter(observer_ids).items() if count > 1
     )
     source_entry_ids = {entry.entry_id for entry in legacy_entries}
+    known_entry_ids = {entry.entry_id for entry in integration_entries}
+    orphaned_entities = [
+        item
+        for item in entities
+        if item.platform == DOMAIN and item.config_entry_id not in known_entry_ids
+    ]
     source_entities = [
         item for item in entities if item.config_entry_id in source_entry_ids
     ]
+    if orphaned_entities:
+        blocked_reasons.append("missing_source_config_entry")
     source_device_ids = {
         item.device_id for item in source_entities if item.device_id is not None
     }
@@ -234,6 +242,15 @@ def build_migration_inventory(
         "parent_entry_count": len(integration_entries) - len(legacy_entries),
         "entries": entry_inventory,
         "entities": entity_inventory,
+        "orphaned_entities": [
+            {
+                "entity_id": item.entity_id,
+                "unique_id": item.unique_id,
+                "config_entry_id": item.config_entry_id,
+                "device_id": item.device_id,
+            }
+            for item in sorted(orphaned_entities, key=lambda item: item.entity_id)
+        ],
         "devices": device_inventory,
         "clients": client_inventory,
         "blocked_reasons": sorted(set(blocked_reasons)),
