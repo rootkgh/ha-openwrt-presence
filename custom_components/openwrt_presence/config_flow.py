@@ -301,8 +301,6 @@ class OpenWrtPresenceOptionsFlow(config_entries.OptionsFlow):
             ),
         )
 
-
-
 class OpenWrtPresenceObserverSubentryFlow(config_entries.ConfigSubentryFlow):
     """Add another independently managed observer to the parent entry."""
 
@@ -317,9 +315,7 @@ class OpenWrtPresenceObserverSubentryFlow(config_entries.ConfigSubentryFlow):
             except Exception as err:  # noqa: BLE001
                 errors["base"] = _error_key(err)
             else:
-                entry = self.hass.config_entries.async_get_known_entry(
-                    self.handler[0]
-                )
+                entry = self._get_entry()
                 if any(
                     subentry.unique_id == agent_id
                     for subentry in entry.subentries.values()

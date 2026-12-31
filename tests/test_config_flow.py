@@ -44,13 +44,21 @@ async def test_manual_flow(hass) -> None:
         )
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["data"] == DATA
-    assert result["result"].unique_id == AGENT_ID
+    assert result["result"].unique_id == "openwrt_presence_parent"
+    assert dict(result["result"].data) == {}
+    assert len(result["result"].subentries) == 1
+    subentry = next(iter(result["result"].subentries.values()))
+    assert subentry.unique_id == AGENT_ID
+    assert dict(subentry.data) == DATA
 
 
 async def test_duplicate_prevention(hass) -> None:
     """Two addresses for one observer cannot create duplicate entries."""
-    MockConfigEntry(domain=DOMAIN, unique_id=AGENT_ID, data=DATA).add_to_hass(hass)
+    MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="openwrt_presence_parent",
+        data={},
+    ).add_to_hass(hass)
     with patch(
         "custom_components.openwrt_presence.config_flow._validate_input",
         AsyncMock(return_value=(DATA, AGENT_ID)),
