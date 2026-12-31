@@ -198,9 +198,7 @@ async def test_global_presence_never_treats_offline_observer_as_absent(hass) -> 
 
 async def test_new_trackers_remain_disabled_by_default(hass) -> None:
     """New client entities respect the integration's default opt-in setting."""
-    entry = parent_entry(
-        hass, two_observers=False, enable_new_trackers=False
-    )
+    entry = parent_entry(hass, two_observers=False, enable_new_trackers=False)
     store = ObserverStore()
     store.apply_snapshot(parse_snapshot(snapshot()), available=True)
     entry.runtime_data = OpenWrtPresenceRuntimeData(
