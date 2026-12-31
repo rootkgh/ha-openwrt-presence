@@ -232,7 +232,7 @@ class OpenWrtClientTracker(ScannerEntity):
             self._store = observer.store
             self._observer_name = observer.subentry.title
 
-    @property  # type: ignore[misc]
+    @property
     def device_info(self) -> DeviceInfo:
         """Return the one shared device identity for this MAC."""
         return DeviceInfo(
