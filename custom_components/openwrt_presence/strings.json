@@ -85,5 +85,12 @@
         }
       }
     }
+  },
+  "entity": {
+    "sensor": {
+      "observer_status": {
+        "name": "Observer Status"
+      }
+    }
   }
 }
