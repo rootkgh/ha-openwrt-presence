@@ -63,9 +63,7 @@ def async_migrate_legacy_registries(
     legacy_devices = [
         device
         for entry in legacy_entries
-        for device in dr.async_entries_for_config_entry(
-            device_registry, entry.entry_id
-        )
+        for device in dr.async_entries_for_config_entry(device_registry, entry.entry_id)
     ]
     observer_device_subentries: dict[str, str] = {}
     client_devices: dict[str, list[dr.DeviceEntry]] = defaultdict(list)
