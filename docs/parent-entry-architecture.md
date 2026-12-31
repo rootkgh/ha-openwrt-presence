@@ -168,3 +168,24 @@ devices, entities, or registry ownership.
 
 Do not run this action against the live installation until a separate test
 instance has validated the service against the exact Home Assistant release.
+
+### Read-only client merge plan (implemented)
+
+The preview report now includes a deterministic merge_plan for each client
+MAC. It proposes one canonical device based on the network-MAC connection and
+lists every source tracker entity, its current config-entry owner, and the
+intended future parent-entry ownership. The proposal explicitly retains each
+entity ID and unique ID, keeps client entities parent-owned (no observer
+subentry association), and requires existing registry metadata to be carried
+forward. It also records whether multiple source devices need consolidation
+and whether conflicting device metadata prevents an automatic choice.
+
+A SHA-256 snapshot_fingerprint is calculated from the relevant source entry,
+entity, and device registry metadata. A future write operation must compare
+the current inventory fingerprint with the reviewed fingerprint and abort if
+anything changed since preview. The fingerprint is a stale-plan guard, not a
+backup and not permission to migrate.
+
+The plan remains read-only. It does not create a parent entry, reassign device
+or entity ownership, rename entities, merge devices, or remove legacy entries.
+
