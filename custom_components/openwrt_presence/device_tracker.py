@@ -25,6 +25,7 @@ async def async_setup_entry(
     """Create one client device per MAC and source/global trackers on it."""
     runtime = entry.runtime_data
     if runtime.legacy_store is not None:
+        _async_migrate_legacy_entity_ids(hass, entry)
         _async_setup_legacy_trackers(
             hass, entry, async_add_entities, runtime.legacy_store
         )
@@ -77,6 +78,31 @@ def _async_setup_legacy_trackers(
         add_client(client_id)
 
     entry.async_on_unload(store.subscribe_new_clients(async_client_added))
+
+
+@callback
+def _async_migrate_legacy_entity_ids(
+    hass: HomeAssistant, entry: OpenWrtPresenceConfigEntry
+) -> None:
+    """Keep the original one-time generated entity-ID cleanup for legacy entries."""
+    registry = er.async_get(hass)
+    legacy_prefix = f"device_tracker.openwrt_presence_{entry.unique_id}_mac_"
+    unique_id_prefix = f"{entry.unique_id}_mac:"
+
+    for registry_entry in registry.entities.values():
+        if (
+            registry_entry.domain != "device_tracker"
+            or registry_entry.platform != "openwrt_presence"
+            or registry_entry.config_entry_id != entry.entry_id
+            or not registry_entry.entity_id.startswith(legacy_prefix)
+            or not registry_entry.unique_id.startswith(unique_id_prefix)
+        ):
+            continue
+        mac = registry_entry.unique_id.removeprefix(unique_id_prefix)
+        registry.async_update_entity(
+            registry_entry.entity_id,
+            new_entity_id=f"device_tracker.client_{mac.replace(':', '_')}",
+        )
 
 
 @callback
