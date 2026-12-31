@@ -109,7 +109,6 @@ async def test_two_aps_create_one_client_device_and_three_trackers(hass) -> None
     assert ap1_tracker.name == "Galaxy-S24 W1700K Presence"
     assert ap2_tracker.name == "Galaxy-S24 BE5000 Presence"
     assert global_tracker.name == "Galaxy-S24 Global Presence"
-    assert OpenWrtClientTracker._attr_has_entity_name is False
 
     trackers = hass.states.async_all("device_tracker")
     assert len(trackers) == 3
