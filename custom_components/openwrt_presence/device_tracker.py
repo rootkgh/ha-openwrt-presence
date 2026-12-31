@@ -30,11 +30,11 @@ async def async_setup_entry(
     _async_migrate_legacy_entity_ids(hass, entry)
     _async_migrate_legacy_global_entity_ids(hass)
     known = set(store.clients) | _registered_client_ids(hass, entry)
+    coordinator = get_global_presence(hass)
+    global_known: set[str] = set()
 
     def entity(client_id: str) -> OpenWrtClientTracker:
         return OpenWrtClientTracker(entry, store, client_id, coordinator)
-
-    async_add_entities(entity(client_id) for client_id in sorted(known))
 
     @callback
     def async_client_added(client_id: str) -> None:
@@ -42,11 +42,6 @@ async def async_setup_entry(
             return
         known.add(client_id)
         async_add_entities([entity(client_id)])
-
-    entry.async_on_unload(store.subscribe_new_clients(async_client_added))
-
-    coordinator = get_global_presence(hass)
-    global_known: set[str] = set()
 
     @callback
     def async_global_clients_added(client_ids: set[str]) -> None:
@@ -59,8 +54,10 @@ async def async_setup_entry(
             for client_id in sorted(new_ids)
         )
 
+    entry.async_on_unload(store.subscribe_new_clients(async_client_added))
     coordinator.register(entry.entry_id, store, async_global_clients_added)
     coordinator.async_migrate_client_devices()
+    async_add_entities(entity(client_id) for client_id in sorted(known))
 
 
 @callback
