@@ -5,6 +5,7 @@ from __future__ import annotations
 from homeassistant.components.device_tracker.const import SourceType
 from homeassistant.components.device_tracker.entity import BaseScannerEntity
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
@@ -93,27 +94,47 @@ class OpenWrtClientTracker(BaseScannerEntity):
         self._mac = client_id.removeprefix("mac:").upper()
         self._attr_mac_address = self._mac
 
+        self._base_name = (
+            "Global Presence"
+            if subentry_id is None
+            else f"{_observer_display_name(entry.runtime_data.observers[subentry_id])} Presence"
+        )
         if subentry_id is None:
-            # Include the MAC in the entity name so global trackers remain
-            # distinguishable in Home Assistant's entity-wide views.
-            self._attr_name = f"Global Presence ({self._mac})"
             self._unique_id = f"global_mac:{self._mac.lower()}"
             self._store = None
         else:
             observer = entry.runtime_data.observers[subentry_id]
-            # Keep the AP label concise and include the MAC just like the
-            # global tracker so entity-wide lists remain unambiguous.
-            ap_name = _observer_display_name(observer)
-            self._attr_name = f"{ap_name} Presence ({self._mac})"
             self._unique_id = f"{observer.info.agent_id}_mac:{self._mac.lower()}"
             self._store = observer.store
+        self._attr_name = self._entity_name()
+
+    def _hostname(self) -> str | None:
+        """Return the first DHCP name available from any observer."""
+        for store_id in sorted(self._entry.runtime_data.stores):
+            client = self._entry.runtime_data.stores[store_id].clients.get(
+                self._client_id
+            )
+            if client is not None and client.hostname:
+                return client.hostname
+        return None
+
+    def _device_name(self) -> str:
+        """Name the shared device with both hostname and stable MAC."""
+        hostname = self._hostname()
+        return f"{hostname} ({self._mac})" if hostname else f"Client {self._mac}"
+
+    def _entity_name(self) -> str:
+        """Name AP/global trackers with hostname and MAC when available."""
+        hostname = self._hostname()
+        identity = f"{hostname}, {self._mac}" if hostname else self._mac
+        return f"{self._base_name} ({identity})"
 
     @property
     def device_info(self) -> DeviceInfo:
         """Attach every entity for a MAC to exactly one client device."""
         return DeviceInfo(
             connections={(CONNECTION_NETWORK_MAC, self._mac)},
-            name=f"Client {self._mac}",
+            name=self._device_name(),
         )
 
     @property
@@ -154,12 +175,6 @@ class OpenWrtClientTracker(BaseScannerEntity):
     async def async_added_to_hass(self) -> None:
         """Subscribe to every state source that affects this tracker."""
         await super().async_added_to_hass()
-        if self._store is not None:
-            self.async_on_remove(
-                self._store.subscribe_client(self._client_id, self._async_write)
-            )
-            self.async_on_remove(self._store.subscribe_availability(self._async_write))
-            return
         for observer in self._entry.runtime_data.observers.values():
             self.async_on_remove(
                 observer.store.subscribe_client(self._client_id, self._async_write)
@@ -170,5 +185,12 @@ class OpenWrtClientTracker(BaseScannerEntity):
 
     @callback
     def _async_write(self) -> None:
-        """Write the updated state immediately."""
+        """Refresh names and state after a client metadata or presence event."""
+        self._attr_name = self._entity_name()
+        device_registry = dr.async_get(self.hass)
+        device = device_registry.async_get_device(
+            connections={(CONNECTION_NETWORK_MAC, self._mac)}
+        )
+        if device is not None:
+            device_registry.async_update_device(device.id, name=self._device_name())
         self.async_write_ha_state()

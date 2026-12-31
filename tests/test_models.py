@@ -22,6 +22,8 @@ def test_parse_contract() -> None:
     assert parsed_info.agent_id == "00112233445566778899aabbccddeeff"
     assert parsed_snapshot.clients[0].id == CLIENT_ID
     assert parsed_snapshot.clients[0].mac_address == "02:00:00:00:00:01"
+    named = parse_client({**client(), "hostname": "Galaxy-S24"})
+    assert named.hostname == "Galaxy-S24"
 
 
 @pytest.mark.parametrize(
@@ -31,6 +33,8 @@ def test_parse_contract() -> None:
         ("state", "away"),
         ("present", False),
         ("connections", [None] * 129),
+        ("hostname", "bad name"),
+        ("hostname", "x" * 254),
     ],
 )
 def test_reject_invalid_client(field: str, value: object) -> None:

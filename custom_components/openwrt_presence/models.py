@@ -58,6 +58,7 @@ class Client:
     """One source-specific observed client."""
 
     id: str
+    hostname: str | None
     state: PresenceState
     connections: tuple[Connection, ...]
     first_seen_at: datetime
@@ -167,6 +168,11 @@ def parse_client(value: Any) -> Client:
     expected_present = {"present": True, "absent": False, "unknown": None}[state]
     if raw.get("present") is not expected_present:
         raise ProtocolError("client present flag conflicts with state")
+    hostname = raw.get("hostname")
+    if hostname is not None:
+        hostname = _string(hostname, "hostname", maximum=253)
+        if any(char.isspace() or ord(char) < 32 for char in hostname):
+            raise ProtocolError("hostname contains whitespace or control characters")
     connections = raw.get("connections")
     if (
         not isinstance(connections, list)
@@ -175,6 +181,7 @@ def parse_client(value: Any) -> Client:
         raise ProtocolError("client connections must be a bounded list")
     return Client(
         id=client_id,
+        hostname=hostname,
         state=state,
         connections=tuple(parse_connection(item) for item in connections),
         first_seen_at=_datetime(raw.get("first_seen_at"), "first_seen_at"),
