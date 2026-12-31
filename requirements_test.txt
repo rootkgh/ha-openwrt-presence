@@ -1,5 +1,4 @@
 # Keep the Home Assistant test helpers aligned with the HA release.
 pytest-homeassistant==2026.12.3
 mypy==2.5.0
-pytest-homeassistant-custom-component==0.13.347
 ruff==0.17.8
