@@ -93,14 +93,19 @@ def build_migration_inventory(
                 {
                     "device_id": device_id,
                     "name": device_by_id[device_id].name,
-                    "name_by_user": getattr(device_by_id[device_id], "name_by_user", None),
+                    "name_by_user": getattr(
+                        device_by_id[device_id], "name_by_user", None
+                    ),
                     "area_id": device_by_id[device_id].area_id,
                     "disabled_by": (
                         device_by_id[device_id].disabled_by.value
-                        if getattr(device_by_id[device_id], "disabled_by", None) is not None
+                        if getattr(device_by_id[device_id], "disabled_by", None)
+                        is not None
                         else None
                     ),
-                    "manufacturer": getattr(device_by_id[device_id], "manufacturer", None),
+                    "manufacturer": getattr(
+                        device_by_id[device_id], "manufacturer", None
+                    ),
                     "model": getattr(device_by_id[device_id], "model", None),
                     "sw_version": getattr(device_by_id[device_id], "sw_version", None),
                     "hw_version": getattr(device_by_id[device_id], "hw_version", None),
@@ -122,13 +127,19 @@ def build_migration_inventory(
                     "sw_version",
                     "hw_version",
                 )
-                if len({
-                    getattr(device_by_id[device_id], field, None)
-                    for device_id in {
-                        item.device_id for item in grouped if item.device_id is not None
+                if len(
+                    {
+                        getattr(device_by_id[device_id], field, None)
+                        for device_id in {
+                            item.device_id
+                            for item in grouped
+                            if item.device_id is not None
+                        }
+                        if device_id in device_by_id
                     }
-                    if device_id in device_by_id
-                } - {None}) > 1
+                    - {None}
+                )
+                > 1
             ],
             "entity_metadata": [
                 {
