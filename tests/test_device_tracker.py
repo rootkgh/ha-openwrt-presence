@@ -222,13 +222,16 @@ async def test_zeroconf_service_name_is_shortened_in_tracker(hass) -> None:
 
     first = entry.subentries["observer-one"]
     assert _observer_display_name(first) == "W1700K"
-    assert _observer_display_name(
-        SimpleNamespace(
-            subentry=SimpleNamespace(
-                title="openwrt-presence-agent-8a557fd2._openwrt-presence-agent._tcp.local."
+    assert (
+        _observer_display_name(
+            SimpleNamespace(
+                subentry=SimpleNamespace(
+                    title="openwrt-presence-agent-8a557fd2._openwrt-presence-agent._tcp.local."
+                )
             )
         )
-    ) == "AP 8a557fd2"
+        == "AP 8a557fd2"
+    )
 
     async def start_with_snapshot(manager, *, wait_for_snapshot=True) -> None:
         manager._store.apply_snapshot(
