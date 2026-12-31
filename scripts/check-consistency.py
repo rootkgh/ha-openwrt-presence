@@ -61,9 +61,7 @@ minimum_home_assistant = hacs["homeassistant"]
 pinned_release = tuple(map(int, home_assistant_requirement.split(".")[:2]))
 minimum_release = tuple(map(int, minimum_home_assistant.split(".")[:2]))
 if pinned_release < minimum_release:
-    raise SystemExit(
-        "test Home Assistant version is older than the declared minimum"
-    )
+    raise SystemExit("test Home Assistant version is older than the declared minimum")
 
 expected_row = (
     f"| Next release (unreleased) | {minimum_home_assistant} | {protocol_version} |"
