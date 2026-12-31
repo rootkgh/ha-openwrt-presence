@@ -496,6 +496,19 @@ def build_migration_journal_proposal(
         "source_fingerprint": inventory.get("snapshot_fingerprint"),
         "reviewed_fingerprint": reviewed_fingerprint or None,
         "preflight": preflight,
+        "backup": {
+            "status": "not_created",
+            "complete": False,
+            "required_before_mutation": True,
+            "config_entry_data_included": False,
+            "credentials_exposed": False,
+            "required_scope": [
+                "complete_config_entry_data_and_options",
+                "device_registry_records",
+                "entity_registry_records",
+                "related_area_and_label_references",
+            ],
+        },
         "before_image": {
             "entries": inventory.get("entries", []),
             "devices": inventory.get("devices", []),
