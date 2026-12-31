@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from types import MappingProxyType
 from typing import Any
 
 import voluptuous as vol
 from homeassistant import config_entries
+from homeassistant.config_entries import ConfigSubentry
 from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -42,32 +44,39 @@ from .const import (
 from .models import ProtocolError, UnsupportedObserverError
 
 CONF_ENABLE_NEW_TRACKERS = "enable_new_trackers"
+CONF_OBSERVER_NAME = "observer_name"
+CONF_PARENT_ENTRY_UNIQUE_ID = "openwrt_presence_parent"
+SUBENTRY_TYPE_OBSERVER = "observer"
 
 
-def _schema(defaults: dict[str, Any]) -> vol.Schema:
-    return vol.Schema(
-        {
-            vol.Required(
-                CONF_HOST, default=defaults.get(CONF_HOST, "")
-            ): TextSelector(),
-            vol.Required(
-                CONF_PORT, default=defaults.get(CONF_PORT, DEFAULT_PORT)
-            ): NumberSelector(
-                NumberSelectorConfig(min=1, max=65535, mode=NumberSelectorMode.BOX)
-            ),
-            vol.Required(CONF_TOKEN, default=""): TextSelector(
-                TextSelectorConfig(type=TextSelectorType.PASSWORD)
-            ),
-            vol.Required(
-                CONF_USE_SSL,
-                default=defaults.get(CONF_USE_SSL, DEFAULT_USE_SSL),
-            ): BooleanSelector(),
-            vol.Required(
-                CONF_VERIFY_SSL,
-                default=defaults.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL),
-            ): BooleanSelector(),
-        }
-    )
+def _schema(defaults: dict[str, Any], *, include_name: bool = True) -> vol.Schema:
+    schema: dict[Any, Any] = {
+        vol.Required(CONF_HOST, default=defaults.get(CONF_HOST, "")): TextSelector(),
+        vol.Required(
+            CONF_PORT, default=defaults.get(CONF_PORT, DEFAULT_PORT)
+        ): NumberSelector(
+            NumberSelectorConfig(min=1, max=65535, mode=NumberSelectorMode.BOX)
+        ),
+        vol.Required(CONF_TOKEN, default=""): TextSelector(
+            TextSelectorConfig(type=TextSelectorType.PASSWORD)
+        ),
+        vol.Required(
+            CONF_USE_SSL,
+            default=defaults.get(CONF_USE_SSL, DEFAULT_USE_SSL),
+        ): BooleanSelector(),
+        vol.Required(
+            CONF_VERIFY_SSL,
+            default=defaults.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL),
+        ): BooleanSelector(),
+    }
+    if include_name:
+        schema[
+            vol.Optional(
+                CONF_OBSERVER_NAME,
+                default=defaults.get(CONF_OBSERVER_NAME, ""),
+            )
+        ] = TextSelector()
+    return vol.Schema(schema)
 
 
 async def _validate_input(
@@ -124,6 +133,7 @@ class OpenWrtPresenceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     def __init__(self) -> None:
         self._discovery: dict[str, Any] = {}
+        self._discovery_parent_entry_id: str | None = None
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -142,13 +152,23 @@ class OpenWrtPresenceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             or any(char not in "0123456789abcdef" for char in agent_id)
         ):
             return self.async_abort(reason="invalid_discovery")
-        await self.async_set_unique_id(agent_id)
-        self._abort_if_unique_id_configured()
+        parent = self.hass.config_entries.async_entry_for_domain_unique_id(
+            DOMAIN, CONF_PARENT_ENTRY_UNIQUE_ID
+        )
+        if parent is not None:
+            if any(
+                subentry.unique_id == agent_id
+                for subentry in parent.subentries.values()
+            ):
+                return self.async_abort(reason="already_configured")
+            self._discovery_parent_entry_id = parent.entry_id
         self._discovery = {
             CONF_HOST: str(discovery_info.ip_address),
             CONF_PORT: discovery_info.port or DEFAULT_PORT,
             CONF_USE_SSL: discovery_info.properties.get("tls") == "true",
             CONF_VERIFY_SSL: True,
+            CONF_AGENT_ID: agent_id,
+            CONF_OBSERVER_NAME: discovery_info.name,
         }
         self.context["title_placeholders"] = {"name": discovery_info.name}
         return await self.async_step_confirm()
@@ -158,7 +178,44 @@ class OpenWrtPresenceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     ) -> config_entries.ConfigFlowResult:
         """Confirm a discovered observer and collect its token."""
         if user_input is not None:
-            return await self._async_configure({**self._discovery, **user_input})
+            candidate = {**self._discovery, **user_input}
+            if self._discovery_parent_entry_id is not None:
+                try:
+                    data, agent_id = await _validate_input(self.hass, candidate)
+                except Exception as err:  # noqa: BLE001
+                    return self.async_show_form(
+                        step_id="confirm",
+                        data_schema=vol.Schema(
+                            {
+                                vol.Required(CONF_TOKEN): TextSelector(
+                                    TextSelectorConfig(type=TextSelectorType.PASSWORD)
+                                )
+                            }
+                        ),
+                        errors={"base": _error_key(err)},
+                    )
+                parent = self.hass.config_entries.async_get_known_entry(
+                    self._discovery_parent_entry_id
+                )
+                if any(
+                    subentry.unique_id == agent_id
+                    for subentry in parent.subentries.values()
+                ):
+                    return self.async_abort(reason="already_configured")
+                self.hass.config_entries.async_add_subentry(
+                    parent,
+                    ConfigSubentry(
+                        data=MappingProxyType(data),
+                        subentry_type=SUBENTRY_TYPE_OBSERVER,
+                        title=self._discovery.get(CONF_OBSERVER_NAME)
+                        or f"Observer {agent_id[:8]}",
+                        unique_id=agent_id,
+                    ),
+                )
+                if not parent.update_listeners:
+                    self.hass.config_entries.async_schedule_reload(parent.entry_id)
+                return self.async_abort(reason="observer_added")
+            return await self._async_configure(candidate)
         return self.async_show_form(
             step_id="confirm",
             data_schema=vol.Schema(
@@ -180,75 +237,35 @@ class OpenWrtPresenceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             except Exception as err:  # noqa: BLE001
                 errors["base"] = _error_key(err)
             else:
-                await self.async_set_unique_id(agent_id)
+                await self.async_set_unique_id(CONF_PARENT_ENTRY_UNIQUE_ID)
                 self._abort_if_unique_id_configured()
                 return self.async_create_entry(
-                    title=f"OpenWrt observer {agent_id[:8]}", data=data
+                    title="OpenWrt Presence",
+                    data={},
+                    subentries=[
+                        {
+                            "subentry_type": SUBENTRY_TYPE_OBSERVER,
+                            "title": user_input.get(CONF_OBSERVER_NAME)
+                            or f"Observer {agent_id[:8]}",
+                            "data": data,
+                            "unique_id": agent_id,
+                        }
+                    ],
                 )
         defaults = user_input or self._discovery
         return self.async_show_form(
-            step_id="user", data_schema=_schema(defaults), errors=errors
-        )
-
-    async def async_step_reauth(
-        self, entry_data: dict[str, Any]
-    ) -> config_entries.ConfigFlowResult:
-        """Start reauthentication."""
-        return await self.async_step_reauth_confirm()
-
-    async def async_step_reauth_confirm(
-        self, user_input: dict[str, Any] | None = None
-    ) -> config_entries.ConfigFlowResult:
-        """Replace a rejected bearer token."""
-        entry = self._get_reauth_entry()
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            candidate = {**entry.data, CONF_TOKEN: user_input[CONF_TOKEN]}
-            try:
-                data, agent_id = await _validate_input(self.hass, candidate)
-            except Exception as err:  # noqa: BLE001
-                errors["base"] = _error_key(err)
-            else:
-                await self.async_set_unique_id(agent_id)
-                self._abort_if_unique_id_mismatch()
-                return self.async_update_and_abort(
-                    entry, data_updates={CONF_TOKEN: data[CONF_TOKEN]}
-                )
-        return self.async_show_form(
-            step_id="reauth_confirm",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_TOKEN): TextSelector(
-                        TextSelectorConfig(type=TextSelectorType.PASSWORD)
-                    )
-                }
-            ),
+            step_id="user",
+            data_schema=_schema(defaults),
             errors=errors,
         )
 
-    async def async_step_reconfigure(
-        self, user_input: dict[str, Any] | None = None
-    ) -> config_entries.ConfigFlowResult:
-        """Update connectivity without changing observer identity."""
-        entry = self._get_reconfigure_entry()
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            candidate = dict(user_input)
-            if not candidate[CONF_TOKEN]:
-                candidate[CONF_TOKEN] = entry.data[CONF_TOKEN]
-            try:
-                data, agent_id = await _validate_input(self.hass, candidate)
-            except Exception as err:  # noqa: BLE001
-                errors["base"] = _error_key(err)
-            else:
-                await self.async_set_unique_id(agent_id)
-                self._abort_if_unique_id_mismatch()
-                return self.async_update_and_abort(entry, data=data)
-        return self.async_show_form(
-            step_id="reconfigure",
-            data_schema=_schema(user_input or dict(entry.data)),
-            errors=errors,
-        )
+    @classmethod
+    @callback
+    def async_get_supported_subentry_types(
+        cls, config_entry: config_entries.ConfigEntry
+    ) -> dict[str, type[config_entries.ConfigSubentryFlow]]:
+        """Return independently managed observer subentry flows."""
+        return {SUBENTRY_TYPE_OBSERVER: OpenWrtPresenceObserverSubentryFlow}
 
     @staticmethod
     @callback
@@ -280,4 +297,64 @@ class OpenWrtPresenceOptionsFlow(config_entries.OptionsFlow):
                     ): BooleanSelector()
                 }
             ),
+        )
+
+
+class OpenWrtPresenceObserverSubentryFlow(config_entries.ConfigSubentryFlow):
+    """Add another independently managed observer to the parent entry."""
+
+    async def async_step_user(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.SubentryFlowResult:
+        """Validate and add an observer to the selected parent entry."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                data, agent_id = await _validate_input(self.hass, user_input)
+            except Exception as err:  # noqa: BLE001
+                errors["base"] = _error_key(err)
+            else:
+                entry = self._get_entry()
+                if any(
+                    subentry.unique_id == agent_id
+                    for subentry in entry.subentries.values()
+                ):
+                    return self.async_abort(reason="already_configured")
+                return self.async_create_entry(
+                    title=user_input.get(CONF_OBSERVER_NAME)
+                    or f"Observer {agent_id[:8]}",
+                    data=data,
+                    unique_id=agent_id,
+                )
+        return self.async_show_form(
+            step_id="user",
+            data_schema=_schema(user_input or {}),
+            errors=errors,
+        )
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.SubentryFlowResult:
+        """Update credentials or endpoint for one observer subentry."""
+        entry = self._get_entry()
+        subentry = self._get_reconfigure_subentry()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            candidate = dict(user_input)
+            if not candidate[CONF_TOKEN]:
+                candidate[CONF_TOKEN] = subentry.data[CONF_TOKEN]
+            try:
+                data, agent_id = await _validate_input(self.hass, candidate)
+            except Exception as err:  # noqa: BLE001
+                errors["base"] = _error_key(err)
+            else:
+                if agent_id != subentry.unique_id:
+                    return self.async_abort(reason="unique_id_mismatch")
+                return self.async_update_and_abort(
+                    entry, subentry, data=data, unique_id=agent_id
+                )
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=_schema(user_input or dict(subentry.data), include_name=False),
+            errors=errors,
         )

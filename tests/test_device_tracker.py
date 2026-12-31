@@ -1,13 +1,16 @@
-"""Home Assistant entity behavior tests."""
+"""Tests for shared client devices and per-AP/global trackers."""
 
-from unittest.mock import AsyncMock, patch
+from types import MappingProxyType
+from unittest.mock import patch
 
-from homeassistant.const import STATE_HOME, STATE_NOT_HOME, STATE_UNAVAILABLE
+from homeassistant.config_entries import ConfigSubentry
+from homeassistant.const import STATE_HOME
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.openwrt_presence.config_flow import CONF_ENABLE_NEW_TRACKERS
+from custom_components.openwrt_presence.api import ObserverConnectionError
+from custom_components.openwrt_presence.config_flow import SUBENTRY_TYPE_OBSERVER
 from custom_components.openwrt_presence.const import (
     CONF_AGENT_ID,
     CONF_TOKEN,
@@ -15,176 +18,178 @@ from custom_components.openwrt_presence.const import (
     CONF_VERIFY_SSL,
     DOMAIN,
 )
-from custom_components.openwrt_presence.device_tracker import OpenWrtClientTracker
-from custom_components.openwrt_presence.models import (
-    parse_client,
-    parse_info,
-    parse_snapshot,
-)
-from custom_components.openwrt_presence.store import ObserverStore
+from custom_components.openwrt_presence.models import parse_info, parse_snapshot
 
-from .helpers import AGENT_ID, CLIENT_ID, TOKEN, client, info, snapshot
+from .helpers import AGENT_ID, CLIENT_ID, TOKEN, info, snapshot
+
+SECOND_AGENT_ID = "ffeeddccbbaa99887766554433221100"
 
 
-def make_tracker(
-    hass, state: str = "present"
-) -> tuple[OpenWrtClientTracker, ObserverStore]:
-    """Create an enabled tracker backed by authoritative in-memory state."""
+def _observer_data(agent_id: str, host: str) -> dict:
+    return {
+        "host": host,
+        "port": 8787,
+        CONF_TOKEN: TOKEN,
+        CONF_USE_SSL: False,
+        CONF_VERIFY_SSL: True,
+        CONF_AGENT_ID: agent_id,
+    }
+
+
+def _parent_entry(hass) -> MockConfigEntry:
     entry = MockConfigEntry(
         domain=DOMAIN,
-        unique_id=AGENT_ID,
-        options={CONF_ENABLE_NEW_TRACKERS: True},
+        unique_id="openwrt_presence_parent",
+        title="OpenWrt Presence",
+        data={},
+        options={"enable_new_trackers": True},
     )
     entry.add_to_hass(hass)
-    store = ObserverStore()
-    store.apply_snapshot(parse_snapshot(snapshot(state)), available=True)
-    return OpenWrtClientTracker(entry, store, CLIENT_ID), store
+    for agent_id, host, title, subentry_id in (
+        (AGENT_ID, "router.local", "W1700K", "observer-one"),
+        (SECOND_AGENT_ID, "be5000.local", "BE5000", "observer-two"),
+    ):
+        hass.config_entries.async_add_subentry(
+            entry,
+            ConfigSubentry(
+                data=MappingProxyType(_observer_data(agent_id, host)),
+                subentry_type=SUBENTRY_TYPE_OBSERVER,
+                title=title,
+                unique_id=agent_id,
+                subentry_id=subentry_id,
+            ),
+        )
+    return entry
 
 
-async def test_literal_state_mapping_and_namespaced_identity(hass) -> None:
-    """Present, absent, unknown, and unavailable remain distinguishable."""
-    tracker, store = make_tracker(hass)
-    tracker.hass = hass
+async def test_two_aps_create_one_client_device_and_three_trackers(hass) -> None:
+    """Each AP gets a source tracker and both share one global client device."""
+    entry = _parent_entry(hass)
 
-    assert tracker.unique_id == f"{AGENT_ID}_{CLIENT_ID}"
-    assert tracker.is_connected is True
-    assert tracker.available
-    assert tracker.mac_address == "02:00:00:00:00:01"
-
-    store.update_client(parse_client(client("absent")), 5)
-    assert tracker.is_connected is False
-    store.update_client(parse_client(client("unknown")), 6)
-    assert tracker.is_connected is None
-    store.set_available(False)
-    assert not tracker.available
-    assert tracker.is_connected is None
-
-
-async def test_authoritative_snapshot_omission_means_away(hass) -> None:
-    """A registered client omitted after restart is away, not unavailable."""
-    entry = MockConfigEntry(
-        domain=DOMAIN,
-        unique_id=AGENT_ID,
-        title="Router",
-        data={
-            "host": "router.local",
-            "port": 8787,
-            CONF_TOKEN: TOKEN,
-            CONF_USE_SSL: False,
-            CONF_VERIFY_SSL: True,
-            CONF_AGENT_ID: AGENT_ID,
-        },
-    )
-    entry.add_to_hass(hass)
-    registry = er.async_get(hass)
-    registry.async_get_or_create(
-        "device_tracker",
-        DOMAIN,
-        f"{AGENT_ID}_{CLIENT_ID}",
-        config_entry=entry,
-        suggested_object_id="phone",
-    )
-
-    async def start_with_empty_snapshot(manager) -> None:
+    async def start_with_snapshot(manager, *, wait_for_snapshot=True) -> None:
         manager._store.apply_snapshot(
-            parse_snapshot(snapshot(clients=[])), available=True
+            parse_snapshot(snapshot("present")), available=True
         )
 
     with (
         patch(
             "custom_components.openwrt_presence.ObserverClient.async_get_info",
-            AsyncMock(return_value=parse_info(info())),
-        ),
-        patch(
-            "custom_components.openwrt_presence.ConnectionManager.async_start",
-            autospec=True,
-            side_effect=start_with_empty_snapshot,
-        ),
-    ):
-        assert await hass.config_entries.async_setup(entry.entry_id)
-        await hass.async_block_till_done()
-
-    state = hass.states.get("device_tracker.phone")
-    assert state is not None
-    assert state.state == STATE_NOT_HOME
-
-
-async def test_disabled_by_default(hass) -> None:
-    """New client trackers require explicit user opt-in."""
-    entry = MockConfigEntry(domain=DOMAIN, unique_id=AGENT_ID)
-    entry.add_to_hass(hass)
-    store = ObserverStore()
-    store.apply_snapshot(parse_snapshot(snapshot()), available=True)
-    tracker = OpenWrtClientTracker(entry, store, CLIENT_ID)
-
-    assert not tracker.entity_registry_enabled_default
-
-
-async def test_config_entry_creates_push_tracker_and_unloads(hass) -> None:
-    """A real config-entry setup writes push state and unloads cleanly."""
-    entry = MockConfigEntry(
-        domain=DOMAIN,
-        unique_id=AGENT_ID,
-        title="Observer",
-        data={
-            "host": "router.local",
-            "port": 8787,
-            CONF_TOKEN: TOKEN,
-            CONF_USE_SSL: False,
-            CONF_VERIFY_SSL: True,
-            CONF_AGENT_ID: AGENT_ID,
-        },
-        options={CONF_ENABLE_NEW_TRACKERS: True},
-    )
-    entry.add_to_hass(hass)
-
-    async def start_with_snapshot(manager) -> None:
-        manager._store.apply_snapshot(parse_snapshot(snapshot()), available=True)
-
-    with (
-        patch(
-            "custom_components.openwrt_presence.ObserverClient.async_get_info",
-            AsyncMock(return_value=parse_info(info())),
+            side_effect=[
+                parse_info(info()),
+                parse_info({**info(), "agent_id": SECOND_AGENT_ID}),
+            ],
         ),
         patch(
             "custom_components.openwrt_presence.ConnectionManager.async_start",
             autospec=True,
             side_effect=start_with_snapshot,
-        ) as start,
+        ),
     ):
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
 
-    states = hass.states.async_all("device_tracker")
-    assert len(states) == 1
-    assert states[0].state == STATE_HOME
-    entity_id = states[0].entity_id
-    assert entity_id == "device_tracker.client_02_00_00_00_00_01"
-    assert states[0].name == "Client 02:00:00:00:00:01"
+    trackers = hass.states.async_all("device_tracker")
+    assert len(trackers) == 3
+    assert all(item.state == STATE_HOME for item in trackers)
+
     device = dr.async_get(hass).async_get_device(
         connections={(dr.CONNECTION_NETWORK_MAC, "02:00:00:00:00:01")}
     )
     assert device is not None
     assert device.name == "Client 02:00:00:00:00:01"
-    entity_entry = er.async_get(hass).async_get(entity_id)
-    assert entity_entry is not None
-    assert entity_entry.device_id == device.id
-    start.assert_awaited_once()
 
-    entry.runtime_data.store.update_client(parse_client(client("absent")), 5)
-    assert hass.states.get(entity_id).state == STATE_NOT_HOME
+    registry = er.async_get(hass)
+    entities = [
+        item
+        for item in registry.entities.values()
+        if item.domain == "device_tracker"
+        and item.platform == DOMAIN
+        and item.config_entry_id == entry.entry_id
+    ]
+    assert len(entities) == 3
+    assert {item.device_id for item in entities} == {device.id}
+    assert {item.unique_id for item in entities} == {
+        f"{AGENT_ID}_{CLIENT_ID}",
+        f"{SECOND_AGENT_ID}_{CLIENT_ID}",
+        "global_mac:02:00:00:00:00:01",
+    }
+    assert {item.config_subentry_id for item in entities} == {None}
 
-    second_id = "mac:02:00:00:00:00:02"
-    entry.runtime_data.store.update_client(
-        parse_client(client("present", second_id)), 6
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_global_presence_is_not_absence_when_one_ap_is_offline(hass) -> None:
+    """A disconnected observer prevents a false global departure."""
+    entry = _parent_entry(hass)
+
+    async def start_with_snapshot(manager, *, wait_for_snapshot=True) -> None:
+        manager._store.apply_snapshot(
+            parse_snapshot(snapshot("absent")), available=True
+        )
+
+    with (
+        patch(
+            "custom_components.openwrt_presence.ObserverClient.async_get_info",
+            side_effect=[
+                parse_info(info()),
+                parse_info({**info(), "agent_id": SECOND_AGENT_ID}),
+            ],
+        ),
+        patch(
+            "custom_components.openwrt_presence.ConnectionManager.async_start",
+            autospec=True,
+            side_effect=start_with_snapshot,
+        ),
+    ):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+    global_entity_id = er.async_get(hass).async_get_entity_id(
+        "device_tracker", DOMAIN, "global_mac:02:00:00:00:00:01"
     )
+    assert global_entity_id is not None
+    second = entry.runtime_data.observers["observer-two"]
+    second.store.set_available(False)
     await hass.async_block_till_done()
-    assert len(hass.states.async_all("device_tracker")) == 2
 
-    with patch(
-        "custom_components.openwrt_presence.ConnectionManager.async_stop",
-        AsyncMock(),
-    ) as stop:
-        assert await hass.config_entries.async_unload(entry.entry_id)
-    stop.assert_awaited_once()
-    assert hass.states.get(entity_id).state == STATE_UNAVAILABLE
+    state = hass.states.get(global_entity_id)
+    assert state is not None
+    assert state.state == "unavailable"
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_unreachable_observer_does_not_block_other_ap(hass) -> None:
+    """A transient failure on one AP does not prevent the other AP loading."""
+    entry = _parent_entry(hass)
+    start_count = 0
+
+    async def start_independently(manager, *, wait_for_snapshot=True) -> None:
+        nonlocal start_count
+        start_count += 1
+        if start_count == 2:
+            manager._store.apply_snapshot(
+                parse_snapshot(snapshot("present")), available=True
+            )
+
+    with (
+        patch(
+            "custom_components.openwrt_presence.ObserverClient.async_get_info",
+            side_effect=[
+                ObserverConnectionError("temporary network failure"),
+                parse_info({**info(), "agent_id": SECOND_AGENT_ID}),
+            ],
+        ),
+        patch(
+            "custom_components.openwrt_presence.ConnectionManager.async_start",
+            autospec=True,
+            side_effect=start_independently,
+        ) as start,
+    ):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+    assert start.await_count == 2
+    status_values = {state.state for state in hass.states.async_all("sensor")}
+    assert status_values == {"online", "offline"}
+    assert await hass.config_entries.async_unload(entry.entry_id)

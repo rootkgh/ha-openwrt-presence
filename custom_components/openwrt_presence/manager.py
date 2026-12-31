@@ -54,16 +54,21 @@ class ConnectionManager:
         self._stopping = False
         self._stream_generation = 0
 
-    async def async_start(self) -> None:
-        """Start the connection loop and wait for its authoritative snapshot."""
+    async def async_start(self, *, wait_for_snapshot: bool = True) -> None:
+        """Start the stream, optionally waiting for its first snapshot."""
         if self._task is not None:
             return
-        self._ready = asyncio.get_running_loop().create_future()
+        self._ready = (
+            asyncio.get_running_loop().create_future() if wait_for_snapshot else None
+        )
         self._task = self._entry.async_create_background_task(
             self._hass,
             self._async_run(),
             f"{self._entry.title} observer stream",
         )
+        if not wait_for_snapshot:
+            return
+        assert self._ready is not None
         try:
             async with asyncio.timeout(15):
                 await asyncio.shield(self._ready)

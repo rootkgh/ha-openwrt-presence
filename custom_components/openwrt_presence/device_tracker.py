@@ -1,8 +1,9 @@
-"""Push device trackers for observed network clients."""
+"""Per-observer and globally aggregated client presence trackers."""
 
 from __future__ import annotations
 
-from homeassistant.components.device_tracker.entity import ScannerEntity
+from homeassistant.components.device_tracker.const import SourceType
+from homeassistant.components.device_tracker.entity import BaseScannerEntity
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
@@ -10,7 +11,8 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import OpenWrtPresenceConfigEntry
 from .config_flow import CONF_ENABLE_NEW_TRACKERS
-from .store import ObserverStore
+from .const import DOMAIN
+from .presence import aggregate_presence
 
 PARALLEL_UPDATES = 0
 
@@ -20,100 +22,78 @@ async def async_setup_entry(
     entry: OpenWrtPresenceConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Set up all known clients and retain dynamic discovery."""
-    store = entry.runtime_data.store
-    _async_migrate_legacy_entity_ids(hass, entry)
-    known = set(store.clients) | _registered_client_ids(hass, entry)
+    """Create all source and global entities for each known MAC."""
+    runtime = entry.runtime_data
+    known = set().union(*(store.clients for store in runtime.stores.values()))
+    known.update(_registered_client_ids(hass, entry))
 
-    def entity(client_id: str) -> OpenWrtClientTracker:
-        return OpenWrtClientTracker(entry, store, client_id)
+    def add_client(client_id: str) -> None:
+        for subentry_id in runtime.observers:
+            async_add_entities([OpenWrtClientTracker(entry, client_id, subentry_id)])
+        async_add_entities([OpenWrtClientTracker(entry, client_id, None)])
 
-    async_add_entities(entity(client_id) for client_id in sorted(known))
+    for client_id in sorted(known):
+        add_client(client_id)
 
     @callback
     def async_client_added(client_id: str) -> None:
         if client_id in known:
             return
         known.add(client_id)
-        async_add_entities([entity(client_id)])
+        add_client(client_id)
 
-    entry.async_on_unload(store.subscribe_new_clients(async_client_added))
+    for observer in runtime.observers.values():
+        entry.async_on_unload(observer.store.subscribe_new_clients(async_client_added))
 
 
 @callback
 def _registered_client_ids(
     hass: HomeAssistant, entry: OpenWrtPresenceConfigEntry
 ) -> set[str]:
-    """Return clients retained in the entity registry across restarts."""
-    registry = er.async_get(hass)
-    unique_id_prefix = f"{entry.unique_id}_mac:"
+    """Recover MAC client IDs already registered for this parent entry."""
+    prefix = "global_mac:"
     return {
-        registry_entry.unique_id.removeprefix(f"{entry.unique_id}_")
-        for registry_entry in registry.entities.values()
-        if registry_entry.domain == "device_tracker"
-        and registry_entry.platform == "openwrt_presence"
-        and registry_entry.config_entry_id == entry.entry_id
-        and registry_entry.unique_id.startswith(unique_id_prefix)
+        f"mac:{item.unique_id.removeprefix(prefix)}"
+        for item in er.async_get(hass).entities.values()
+        if item.domain == "device_tracker"
+        and item.platform == DOMAIN
+        and item.config_entry_id == entry.entry_id
+        and item.unique_id.startswith(prefix)
     }
 
 
-@callback
-def _async_migrate_legacy_entity_ids(
-    hass: HomeAssistant, entry: OpenWrtPresenceConfigEntry
-) -> None:
-    """Replace the initial, implementation-heavy generated entity IDs.
-
-    Entity unique IDs remain namespaced by observer and MAC address.  Only the
-    Home Assistant-facing entity ID is shortened, and only when it still has
-    the exact generated form used by the first integration release.
-    """
-    registry = er.async_get(hass)
-    legacy_prefix = f"device_tracker.openwrt_presence_{entry.unique_id}_mac_"
-    unique_id_prefix = f"{entry.unique_id}_mac:"
-
-    for registry_entry in registry.entities.values():
-        if (
-            registry_entry.domain != "device_tracker"
-            or registry_entry.platform != "openwrt_presence"
-            or registry_entry.config_entry_id != entry.entry_id
-            or not registry_entry.entity_id.startswith(legacy_prefix)
-            or not registry_entry.unique_id.startswith(unique_id_prefix)
-        ):
-            continue
-        mac = registry_entry.unique_id.removeprefix(unique_id_prefix)
-        registry.async_update_entity(
-            registry_entry.entity_id,
-            new_entity_id=f"device_tracker.client_{mac.replace(':', '_')}",
-        )
-
-
-class OpenWrtClientTracker(ScannerEntity):
-    """One observer-specific network client tracker."""
+class OpenWrtClientTracker(BaseScannerEntity):
+    """Represent one AP's observation or the global aggregate for a client."""
 
     _attr_has_entity_name = True
-    _attr_name = None
     _attr_should_poll = False
+    _attr_source_type = SourceType.ROUTER
 
     def __init__(
         self,
         entry: OpenWrtPresenceConfigEntry,
-        store: ObserverStore,
         client_id: str,
+        subentry_id: str | None,
     ) -> None:
         self._entry = entry
-        self._store = store
         self._client_id = client_id
+        self._subentry_id = subentry_id
         self._mac = client_id.removeprefix("mac:").upper()
         self._attr_mac_address = self._mac
 
-    @property  # type: ignore[misc]
-    def device_info(self) -> DeviceInfo:
-        """Return the client device this tracker belongs to.
+        if subentry_id is None:
+            self._attr_name = "Global Presence"
+            self._unique_id = f"global_mac:{self._mac.lower()}"
+            self._store = None
+        else:
+            observer = entry.runtime_data.observers[subentry_id]
+            self._attr_name = f"{observer.subentry.title} Presence"
+            self._unique_id = f"{observer.info.agent_id}_mac:{self._mac.lower()}"
+            self._store = observer.store
 
-        Newer Home Assistant releases expose ``device_info`` on ScannerEntity
-        and expect integrations to attach trackers to a device, so the entity
-        carries no name of its own and takes the device name.
-        """
+    @property
+    def device_info(self) -> DeviceInfo:
+        """Attach every entity for a MAC to exactly one client device."""
         return DeviceInfo(
             connections={(CONNECTION_NETWORK_MAC, self._mac)},
             name=f"Client {self._mac}",
@@ -121,17 +101,27 @@ class OpenWrtClientTracker(ScannerEntity):
 
     @property
     def unique_id(self) -> str:
-        """Namespace registry identity by observer and client."""
-        return f"{self._entry.unique_id}_{self._client_id}"
+        """Return a stable source-specific or global identity."""
+        return self._unique_id
 
     @property
     def available(self) -> bool:
-        """Return whether observer state is authoritative."""
-        return self._store.available
+        """Expose observer or aggregate availability without false departures."""
+        if self._store is not None:
+            return self._store.available
+        return aggregate_presence(
+            self._entry.runtime_data.stores, self._client_id
+        ).available
 
     @property
     def is_connected(self) -> bool | None:
-        """Project observer state literally."""
+        """Expose literal AP presence or the parent-level aggregate."""
+        if self._store is None:
+            return aggregate_presence(
+                self._entry.runtime_data.stores, self._client_id
+            ).is_connected
+        if not self._store.available:
+            return None
         client = self._store.clients.get(self._client_id)
         if client is None:
             return False
@@ -141,17 +131,27 @@ class OpenWrtClientTracker(ScannerEntity):
 
     @property
     def entity_registry_enabled_default(self) -> bool:
-        """Disable new trackers unless explicitly opted in."""
+        """Keep new client trackers disabled until the user opts in."""
         return bool(self._entry.options.get(CONF_ENABLE_NEW_TRACKERS, False))
 
     async def async_added_to_hass(self) -> None:
-        """Subscribe only while the entity is enabled and loaded."""
+        """Subscribe to every state source that affects this tracker."""
         await super().async_added_to_hass()
-        self.async_on_remove(
-            self._store.subscribe_client(self._client_id, self._async_write)
-        )
-        self.async_on_remove(self._store.subscribe_availability(self._async_write))
+        if self._store is not None:
+            self.async_on_remove(
+                self._store.subscribe_client(self._client_id, self._async_write)
+            )
+            self.async_on_remove(self._store.subscribe_availability(self._async_write))
+            return
+        for observer in self._entry.runtime_data.observers.values():
+            self.async_on_remove(
+                observer.store.subscribe_client(self._client_id, self._async_write)
+            )
+            self.async_on_remove(
+                observer.store.subscribe_availability(self._async_write)
+            )
 
     @callback
     def _async_write(self) -> None:
+        """Write the updated state immediately."""
         self.async_write_ha_state()
