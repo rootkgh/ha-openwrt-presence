@@ -139,7 +139,7 @@ class LegacyOpenWrtClientTracker(ScannerEntity):
         self._attr_mac_address = self._mac
         self._unique_id = f"{self._entry.unique_id}_{self._client_id}"
 
-    @property  # type: ignore[misc]
+    @property
     def device_info(self) -> DeviceInfo:
         """Return the stable MAC-based client device."""
         return DeviceInfo(
