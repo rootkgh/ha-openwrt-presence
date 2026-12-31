@@ -102,6 +102,10 @@ async def test_two_aps_create_one_client_device_and_three_trackers(hass) -> None
             sequence=5,
         )
     await hass.async_block_till_done()
+    # Observer insertion order must not let AP2 override W1700K DHCP metadata.
+    entry.runtime_data.observers = dict(
+        reversed(list(entry.runtime_data.observers.items()))
+    )
 
     # The entity's own name must contain the client prefix; relying on
     # Home Assistant's device-name prefix hides it in automation pickers.
