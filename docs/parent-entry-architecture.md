@@ -263,9 +263,9 @@ The helper validates JSON serialization and fails closed on unsupported
 values. Its result is explicitly marked sensitive, not persisted, not
 read-back-verified, and mutation-free. It is an internal in-memory building
 block only: it is not registered as a Home Assistant action, must never be
-logged or returned to a user-facing service, and does not yet create a file,
-set restrictive file permissions, encrypt secrets, verify durable read-back,
-or implement restoration. No registry mutation may begin based on this
+logged or returned to a user-facing service, and does not itself create a file, encrypt secrets, or implement restoration.
+A separate internal persistence primitive is documented below; it is not yet
+wired into the migration workflow. No registry mutation may begin based on this
 payload alone. A later step must choose and test a local-only storage method,
 verify restrictive access controls and read-back integrity, and prove restore
 from a separately isolated Home Assistant instance before any live migration.
