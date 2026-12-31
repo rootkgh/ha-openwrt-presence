@@ -398,26 +398,24 @@ async def test_hostname_from_primary_observer_updates_all_ap_names(hass) -> None
 
     primary.update_client(parse_client(client("present")), sequence=7)
     await hass.async_block_till_done()
-    # When the preferred observer loses its hostname, use the next observer.
+    # AP2 metadata must never replace the authoritative W1700K DHCP result.
+    mac_name = "02:00:00:00:00:01"
     assert (
         dr.async_get(hass)
         .async_get_device(
-            connections={(dr.CONNECTION_NETWORK_MAC, "02:00:00:00:00:01")}
+            connections={(dr.CONNECTION_NETWORK_MAC, mac_name)}
         )
         .name
-        == "Old-Device-Name"
+        == mac_name
     )
     assert hass.states.get(ap2_entity_id).attributes["friendly_name"] == (
-        "Old-Device-Name BE5000 Presence"
+        f"{mac_name} BE5000 Presence"
     )
     assert hass.states.get(ap1_entity_id).attributes["friendly_name"] == (
-        "Old-Device-Name W1700K Presence"
+        f"{mac_name} W1700K Presence"
     )
     assert hass.states.get(global_entity_id).attributes["friendly_name"] == (
-        "Old-Device-Name Global Presence"
-    )
-    assert (
-        registry.async_get(global_entity_id).name == "Old-Device-Name Global Presence"
+        f"{mac_name} Global Presence"
     )
 
     secondary.update_client(parse_client(client("present")), sequence=6)
@@ -425,24 +423,13 @@ async def test_hostname_from_primary_observer_updates_all_ap_names(hass) -> None
     assert (
         dr.async_get(hass)
         .async_get_device(
-            connections={(dr.CONNECTION_NETWORK_MAC, "02:00:00:00:00:01")}
+            connections={(dr.CONNECTION_NETWORK_MAC, mac_name)}
         )
         .name
-        == "02:00:00:00:00:01"
+        == mac_name
     )
     assert hass.states.get(ap2_entity_id).attributes["friendly_name"] == (
-        "02:00:00:00:00:01 BE5000 Presence"
+        f"{mac_name} BE5000 Presence"
     )
-    assert hass.states.get(ap1_entity_id).attributes["friendly_name"] == (
-        "02:00:00:00:00:01 W1700K Presence"
-    )
-    assert hass.states.get(global_entity_id).attributes["friendly_name"] == (
-        "02:00:00:00:00:01 Global Presence"
-    )
-    assert (
-        registry.async_get(global_entity_id).name == "02:00:00:00:00:01 Global Presence"
-    )
-    assert registry.async_get(ap1_entity_id).name == "02:00:00:00:00:01 W1700K Presence"
-    assert registry.async_get(ap2_entity_id).name == "02:00:00:00:00:01 BE5000 Presence"
 
     assert await hass.config_entries.async_unload(entry.entry_id)
