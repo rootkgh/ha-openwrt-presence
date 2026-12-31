@@ -331,3 +331,30 @@ class OpenWrtPresenceObserverSubentryFlow(config_entries.ConfigSubentryFlow):
             data_schema=_schema(user_input or {}),
             errors=errors,
         )
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.SubentryFlowResult:
+        """Update credentials or endpoint for one observer subentry."""
+        entry = self._get_entry()
+        subentry = self._get_reconfigure_subentry()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            candidate = dict(user_input)
+            if not candidate[CONF_TOKEN]:
+                candidate[CONF_TOKEN] = subentry.data[CONF_TOKEN]
+            try:
+                data, agent_id = await _validate_input(self.hass, candidate)
+            except Exception as err:  # noqa: BLE001
+                errors["base"] = _error_key(err)
+            else:
+                if agent_id != subentry.unique_id:
+                    return self.async_abort(reason="unique_id_mismatch")
+                return self.async_update_reload_and_abort(
+                    entry, subentry, data=data, unique_id=agent_id
+                )
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=_schema(user_input or dict(subentry.data)),
+            errors=errors,
+        )

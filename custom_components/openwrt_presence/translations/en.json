@@ -71,12 +71,24 @@
     "observer": {
       "entry_type": "OpenWrt observer",
       "initiate_flow": {
-        "user": "Add observer"
+        "user": "Add observer",
+        "reconfigure": "Reconfigure observer"
       },
       "step": {
         "user": {
           "title": "Add an OpenWrt observer",
           "description": "Enter the local observer API connection details.",
+          "data": {
+            "host": "Host",
+            "port": "Port",
+            "token": "Bearer token",
+            "use_ssl": "Use TLS",
+            "verify_ssl": "Verify TLS certificate"
+          }
+        },
+        "reconfigure": {
+          "title": "Reconfigure OpenWrt observer",
+          "description": "Update the connection details. The observer identity must remain the same.",
           "data": {
             "host": "Host",
             "port": "Port",

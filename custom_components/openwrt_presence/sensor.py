@@ -55,7 +55,7 @@ class ObserverStatusSensor(SensorEntity):
     @property
     def device_info(self):
         """Attach status to the matching Observe device."""
-        from homeassistant.helpers.entity import DeviceInfo
+        from homeassistant.helpers.device_registry import DeviceInfo
 
         return DeviceInfo(
             identifiers={
