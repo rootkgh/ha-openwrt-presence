@@ -1,5 +1,6 @@
 """Home Assistant entity behavior tests for the parent entry architecture."""
 
+from typing import cast
 from unittest.mock import AsyncMock, patch
 
 from homeassistant.const import STATE_HOME, STATE_NOT_HOME, STATE_UNAVAILABLE
@@ -19,7 +20,9 @@ from custom_components.openwrt_presence.const import (
     DOMAIN,
 )
 from custom_components.openwrt_presence.device_tracker import OpenWrtClientTracker
-from custom_components.openwrt_presence.models import parse_client, parse_snapshot
+from custom_components.openwrt_presence.api import ObserverClient
+from custom_components.openwrt_presence.manager import ConnectionManager
+from custom_components.openwrt_presence.models import ObserverInfo, parse_client, parse_info, parse_snapshot
 from custom_components.openwrt_presence.presence import aggregate_presence
 from custom_components.openwrt_presence.runtime import (
     ObserverRuntimeData,
@@ -37,7 +40,7 @@ SUBENTRY_B = "observer-two"
 def observer_data(agent_id: str) -> dict:
     """Return valid connection data for a configured observer."""
     return {
-        "host": "router.local",
+        "host": "router.local" if agent_id == AGENT_ID else "be5000.local",
         "port": 8787,
         CONF_TOKEN: TOKEN,
         CONF_USE_SSL: False,
@@ -148,10 +151,10 @@ async def test_global_presence_never_treats_offline_observer_as_absent(hass) -> 
         observers={
             subentry_id: ObserverRuntimeData(
                 subentry=entry.subentries[subentry_id],
-                client=None,
-                manager=None,
+                client=cast(ObserverClient, None),
+                manager=cast(ConnectionManager, None),
                 store=store,
-                info=None,
+                info=cast(ObserverInfo, parse_info(info())),
             )
             for subentry_id, store in stores.items()
         }
