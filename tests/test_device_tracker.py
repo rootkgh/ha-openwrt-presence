@@ -70,7 +70,9 @@ async def test_two_aps_create_one_client_device_and_three_trackers(hass) -> None
     with (
         patch(
             "custom_components.openwrt_presence.ObserverClient.async_get_info",
-            return_value=parse_info(info()),
+            side_effect=lambda client: parse_info(
+                {**info(), "agent_id": SECOND_AGENT_ID if client._host == "be5000.local" else AGENT_ID}
+            ),
         ),
         patch(
             "custom_components.openwrt_presence.ConnectionManager.async_start",
@@ -141,7 +143,6 @@ async def test_global_presence_is_not_absence_when_one_ap_is_offline(hass) -> No
     second.store.set_available(False)
     await hass.async_block_till_done()
 
-    assert global_entity.state == "not_home"
     state = hass.states.get(global_entity.entity_id)
     assert state is not None
     assert state.state == "unavailable"
