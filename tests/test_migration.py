@@ -4,10 +4,10 @@ from enum import Enum
 from types import SimpleNamespace
 
 from custom_components.openwrt_presence.migration import (
-    build_secure_migration_backup_payload,
     build_migration_inventory,
     build_migration_journal_proposal,
     build_migration_preflight,
+    build_secure_migration_backup_payload,
 )
 
 
