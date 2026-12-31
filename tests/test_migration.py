@@ -2,7 +2,7 @@
 
 from types import SimpleNamespace
 
-from custom_components.openwrt_presence.migration import (\n    build_migration_inventory,\n    build_migration_preflight,\n)
+from custom_components.openwrt_presence.migration import (\n    build_migration_inventory,\n    build_migration_preflight,\n    build_migration_journal_proposal,\n)
 
 
 def _entry(entry_id: str, observer_id: str):
@@ -461,4 +461,44 @@ def test_snapshot_fingerprint_changes_when_registry_ownership_or_metadata_change
 
     assert before != after_entity_change
     assert after_entity_change != after_ownership_change
+\n
+
+def test_journal_proposal_contains_before_image_but_is_not_persisted():
+    inventory = build_migration_inventory(
+        [_entry("entry-a", "observer-a")],
+        [_device("device-a", {"entry-a"})],
+        [_entity("device_tracker.phone", "entry-a", "device-a")],
+    )
+
+    journal = build_migration_journal_proposal(
+        inventory, inventory["snapshot_fingerprint"], "test-migration-001"
+    )
+
+    assert journal["schema_version"] == 1
+    assert journal["migration_id"] == "test-migration-001"
+    assert journal["status"] == "prepared"
+    assert journal["persisted"] is False
+    assert journal["mutation_performed"] is False
+    assert journal["before_image"]["entities"][0]["entity_id"] == "device_tracker.phone"
+    assert journal["steps"][0]["status"] == "not_started"
+    assert journal["rollback"]["required"] is True
+    assert journal["rollback"]["verified"] is False
+    assert journal["rollback"]["cleanup_allowed"] is False
+
+
+def test_journal_proposal_stays_blocked_for_stale_snapshot():
+    inventory = build_migration_inventory(
+        [_entry("entry-a", "observer-a")],
+        [_device("device-a", {"entry-a"})],
+        [_entity("device_tracker.phone", "entry-a", "device-a")],
+    )
+
+    journal = build_migration_journal_proposal(
+        inventory, "stale-fingerprint", "test-migration-stale"
+    )
+
+    assert journal["status"] == "blocked"
+    assert journal["persisted"] is False
+    assert journal["mutation_performed"] is False
+    assert journal["steps"][0]["status"] == "not_started"
 \n
