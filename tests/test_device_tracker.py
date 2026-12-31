@@ -294,6 +294,28 @@ async def test_global_tracker_survives_owner_observer_unload(hass) -> None:
         assert hass.states.get(first_source.entity_id).state == STATE_HOME
         assert hass.states.get(second_source.entity_id).state == STATE_HOME
         assert hass.states.get(global_entity_id).state == STATE_HOME
+
+        # Each observer remains an independent Observe device, while both
+        # source trackers and Global Presence share the single MAC Client device.
+        device_registry = dr.async_get(hass)
+        first_observe_device = device_registry.async_get_device(
+            identifiers={(DOMAIN, first_agent_id)}
+        )
+        second_observe_device = device_registry.async_get_device(
+            identifiers={(DOMAIN, second_agent_id)}
+        )
+        client_device = device_registry.async_get_device(
+            connections={(dr.CONNECTION_NETWORK_MAC, "02:00:00:00:00:01")}
+        )
+        assert first_observe_device is not None
+        assert second_observe_device is not None
+        assert client_device is not None
+        assert first_observe_device.id != second_observe_device.id
+        assert first_observe_device.id != client_device.id
+        assert second_observe_device.id != client_device.id
+        assert first_source.device_id == client_device.id
+        assert second_source.device_id == client_device.id
+        assert global_registry_entry.device_id == client_device.id
         assert global_registry_entry.config_entry_id == first.entry_id
         assert (
             sum(
