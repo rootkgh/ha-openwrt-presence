@@ -40,9 +40,7 @@ def _observer_data(agent_id: str, host: str) -> dict:
     }
 
 
-def _parent_entry(
-    hass, *, first_title: str = "W1700K"
-) -> MockConfigEntry:
+def _parent_entry(hass, *, first_title: str = "W1700K") -> MockConfigEntry:
     entry = MockConfigEntry(
         domain=DOMAIN,
         unique_id="openwrt_presence_parent",
