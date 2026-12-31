@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections import Counter
 from collections.abc import Mapping
 from enum import Enum
-from collections import Counter
 from typing import Any
 
 from homeassistant.core import HomeAssistant
