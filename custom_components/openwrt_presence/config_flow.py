@@ -185,7 +185,7 @@ class OpenWrtPresenceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 except Exception as err:  # noqa: BLE001
                     return self.async_show_form(
                         step_id="confirm",
-                        data_schema=vol.Schema(  # type: ignore[arg-type]
+                        data_schema=vol.Schema(
                             {
                                 vol.Required(CONF_TOKEN): TextSelector(
                                     TextSelectorConfig(type=TextSelectorType.PASSWORD)
@@ -218,7 +218,7 @@ class OpenWrtPresenceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             return await self._async_configure(candidate)
         return self.async_show_form(
             step_id="confirm",
-            data_schema=vol.Schema(  # type: ignore[arg-type]
+            data_schema=vol.Schema(
                 {
                     vol.Required(CONF_TOKEN): TextSelector(
                         TextSelectorConfig(type=TextSelectorType.PASSWORD)
@@ -255,7 +255,7 @@ class OpenWrtPresenceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         defaults = user_input or self._discovery
         return self.async_show_form(
             step_id="user",
-            data_schema=_schema(defaults),  # type: ignore[arg-type]
+            data_schema=_schema(defaults),
             errors=errors,
         )
 
@@ -287,7 +287,7 @@ class OpenWrtPresenceOptionsFlow(config_entries.OptionsFlow):
             return self.async_create_entry(data=user_input)
         return self.async_show_form(
             step_id="init",
-            data_schema=vol.Schema(  # type: ignore[arg-type]
+            data_schema=vol.Schema(
                 {
                     vol.Required(
                         CONF_ENABLE_NEW_TRACKERS,
@@ -328,7 +328,7 @@ class OpenWrtPresenceObserverSubentryFlow(config_entries.ConfigSubentryFlow):
                 )
         return self.async_show_form(
             step_id="user",
-            data_schema=_schema(user_input or {}),  # type: ignore[arg-type]
+            data_schema=_schema(user_input or {}),
             errors=errors,
         )
 
@@ -355,6 +355,6 @@ class OpenWrtPresenceObserverSubentryFlow(config_entries.ConfigSubentryFlow):
                 )
         return self.async_show_form(
             step_id="reconfigure",
-            data_schema=_schema(user_input or dict(subentry.data), include_name=False),  # type: ignore[arg-type]
+            data_schema=_schema(user_input or dict(subentry.data), include_name=False),
             errors=errors,
         )
