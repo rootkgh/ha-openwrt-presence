@@ -89,6 +89,23 @@ def build_migration_inventory(
                 len({item.device_id for item in grouped if item.device_id is not None})
                 > 1
             ),
+            "entity_metadata": [
+                {
+                    "entity_id": item.entity_id,
+                    "name": getattr(item, "name", None),
+                    "original_name": getattr(item, "original_name", None),
+                    "icon": getattr(item, "icon", None),
+                    "original_icon": getattr(item, "original_icon", None),
+                    "disabled_by": (
+                        item.disabled_by.value
+                        if item.disabled_by is not None
+                        else None
+                    ),
+                    "area_id": item.area_id,
+                    "labels": sorted(getattr(item, "labels", set())),
+                }
+                for item in sorted(grouped, key=lambda item: item.entity_id)
+            ],
         }
         for mac, grouped in sorted(client_entities.items())
     ]
@@ -108,7 +125,19 @@ def build_migration_inventory(
             {
                 "device_id": device_id,
                 "name": device.name,
+                "name_by_user": getattr(device, "name_by_user", None),
                 "area_id": device.area_id,
+                "disabled_by": (
+                    device.disabled_by.value
+                    if getattr(device, "disabled_by", None) is not None
+                    else None
+                ),
+                "manufacturer": getattr(device, "manufacturer", None),
+                "model": getattr(device, "model", None),
+                "sw_version": getattr(device, "sw_version", None),
+                "hw_version": getattr(device, "hw_version", None),
+                "serial_number": getattr(device, "serial_number", None),
+                "labels": sorted(getattr(device, "labels", set())),
                 "config_entry_ids": sorted(device.config_entries),
                 "config_subentry_ids": sorted(
                     getattr(device, "config_subentries", {}).keys()
@@ -163,6 +192,8 @@ def build_migration_inventory(
             "This inventory does not authorize migration or cleanup.",
             "Entity IDs, unique IDs, areas, and disabled states require manual review.",
             "Duplicate per-observer client devices require metadata review before consolidation.",
+            "Entity and device names, icons, areas, labels, and disabled states are inventoried for preservation.",
+            "Conflicting device metadata must be resolved before any future consolidation.",
             "Credentials and connection data are intentionally excluded.",
         ],
     }
