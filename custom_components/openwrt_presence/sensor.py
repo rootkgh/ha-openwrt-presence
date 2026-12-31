@@ -5,7 +5,7 @@ from __future__ import annotations
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceInfo
-from homeassistant.helpers.entity import EntityCategory
+from homeassistant.const import EntityCategory
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import OpenWrtPresenceConfigEntry
@@ -37,12 +37,12 @@ class ObserverStatusSensor(SensorEntity):
 
     def __init__(self, observer: ObserverRuntimeData) -> None:
         self._observer = observer
-        self._attr_unique_id = f"{observer.info.agent_id}_observer_status"
+        self._unique_id = f"{observer.info.agent_id}_observer_status"
 
     @property
     def unique_id(self) -> str:
         """Return stable observer status identity."""
-        return self._attr_unique_id
+        return self._unique_id
 
     @property
     def native_value(self) -> str:

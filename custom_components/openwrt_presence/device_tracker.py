@@ -110,11 +110,8 @@ class LegacyOpenWrtClientTracker(ScannerEntity):
         self._client_id = client_id
         self._mac = client_id.removeprefix("mac:").upper()
         self._attr_mac_address = self._mac
-
-    @property
-    def device_info(self) -> DeviceInfo:
-        """Attach the legacy tracker to its existing MAC device."""
-        return DeviceInfo(
+        self._unique_id = f"{self._entry.unique_id}_{self._client_id}"
+        self._attr_device_info = DeviceInfo(
             connections={(CONNECTION_NETWORK_MAC, self._mac)},
             name=f"Client {self._mac}",
         )
@@ -122,7 +119,7 @@ class LegacyOpenWrtClientTracker(ScannerEntity):
     @property
     def unique_id(self) -> str:
         """Keep the original unique ID for registry continuity."""
-        return f"{self._entry.unique_id}_{self._client_id}"
+        return self._unique_id
 
     @property
     def available(self) -> bool:
@@ -195,17 +192,14 @@ class OpenWrtClientTracker(ScannerEntity):
             self._attr_unique_id = f"global_mac:{self._mac.lower()}"
             self._store = None
             self._observer_name = None
+            self._unique_id = f"global_mac:{self._mac.lower()}"
         else:
             observer = entry.runtime_data.observers[subentry_id]
             self._attr_name = f"{observer.subentry.title} Presence"
-            self._attr_unique_id = f"{observer.info.agent_id}_mac:{self._mac.lower()}"
+            self._unique_id = f"{observer.info.agent_id}_mac:{self._mac.lower()}"
             self._store = observer.store
             self._observer_name = observer.subentry.title
-
-    @property
-    def device_info(self) -> DeviceInfo:
-        """Attach every tracker for this MAC to the same Client device."""
-        return DeviceInfo(
+        self._attr_device_info = DeviceInfo(
             connections={(CONNECTION_NETWORK_MAC, self._mac)},
             name=f"Client {self._mac}",
         )
@@ -213,7 +207,7 @@ class OpenWrtClientTracker(ScannerEntity):
     @property
     def unique_id(self) -> str:
         """Return stable observer-scoped or global identity."""
-        return self._attr_unique_id
+        return self._unique_id
 
     @property
     def available(self) -> bool:
