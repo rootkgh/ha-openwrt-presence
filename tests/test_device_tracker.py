@@ -144,10 +144,14 @@ async def test_two_aps_create_one_client_device_and_three_trackers(hass) -> None
         if not item.unique_id.startswith("global_mac:")
     }
     assert source_names == {
-        "Galaxy-S24 (02:00:00:00:00:01) W1700K Presence "
-        "(Galaxy-S24, 02:00:00:00:00:01)",
-        "Galaxy-S24 (02:00:00:00:00:01) BE5000 Presence "
-        "(Galaxy-S24, 02:00:00:00:00:01)",
+        (
+            "Galaxy-S24 (02:00:00:00:00:01) W1700K Presence "
+            "(Galaxy-S24, 02:00:00:00:00:01)"
+        ),
+        (
+            "Galaxy-S24 (02:00:00:00:00:01) BE5000 Presence "
+            "(Galaxy-S24, 02:00:00:00:00:01)"
+        ),
     }
 
     assert await hass.config_entries.async_unload(entry.entry_id)
