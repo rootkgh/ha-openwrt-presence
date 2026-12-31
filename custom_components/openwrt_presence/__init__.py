@@ -101,9 +101,16 @@ async def async_setup_entry(
 
         store = ObserverStore()
 
-        async def async_auth_failed(target_store: ObserverStore = store) -> None:
+        async def async_auth_failed(
+            target_store: ObserverStore = store,
+            observer_title: str = subentry.title,
+        ) -> None:
             """Mark this observer unavailable after authentication failure."""
             target_store.set_available(False)
+            _LOGGER.error(
+                "Authentication failed for observer %s; reconfigure its subentry.",
+                observer_title,
+            )
 
         manager = ConnectionManager(
             hass,
