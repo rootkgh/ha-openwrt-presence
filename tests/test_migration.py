@@ -258,3 +258,4 @@ def test_inventory_captures_user_metadata_needed_for_preservation():
     assert report["devices"][0]["model"] == "Phone X"
     assert report["devices"][0]["labels"] == ["personal"]
 
+
