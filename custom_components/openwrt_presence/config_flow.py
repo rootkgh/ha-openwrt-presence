@@ -251,66 +251,6 @@ class OpenWrtPresenceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
-    async def async_step_reauth(
-        self, entry_data: dict[str, Any]
-    ) -> config_entries.ConfigFlowResult:
-        """Start reauthentication."""
-        return await self.async_step_reauth_confirm()
-
-    async def async_step_reauth_confirm(
-        self, user_input: dict[str, Any] | None = None
-    ) -> config_entries.ConfigFlowResult:
-        """Replace a rejected bearer token."""
-        entry = self._get_reauth_entry()
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            candidate = {**entry.data, CONF_TOKEN: user_input[CONF_TOKEN]}
-            try:
-                data, agent_id = await _validate_input(self.hass, candidate)
-            except Exception as err:  # noqa: BLE001
-                errors["base"] = _error_key(err)
-            else:
-                await self.async_set_unique_id(agent_id)
-                self._abort_if_unique_id_mismatch()
-                return self.async_update_and_abort(
-                    entry, data_updates={CONF_TOKEN: data[CONF_TOKEN]}
-                )
-        return self.async_show_form(
-            step_id="reauth_confirm",
-            data_schema=vol.Schema(  # type: ignore[arg-type]
-                {
-                    vol.Required(CONF_TOKEN): TextSelector(
-                        TextSelectorConfig(type=TextSelectorType.PASSWORD)
-                    )
-                }
-            ),
-            errors=errors,
-        )
-
-    async def async_step_reconfigure(
-        self, user_input: dict[str, Any] | None = None
-    ) -> config_entries.ConfigFlowResult:
-        """Update connectivity without changing observer identity."""
-        entry = self._get_reconfigure_entry()
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            candidate = dict(user_input)
-            if not candidate[CONF_TOKEN]:
-                candidate[CONF_TOKEN] = entry.data[CONF_TOKEN]
-            try:
-                data, agent_id = await _validate_input(self.hass, candidate)
-            except Exception as err:  # noqa: BLE001
-                errors["base"] = _error_key(err)
-            else:
-                await self.async_set_unique_id(agent_id)
-                self._abort_if_unique_id_mismatch()
-                return self.async_update_and_abort(entry, data=data)
-        return self.async_show_form(
-            step_id="reconfigure",
-            data_schema=_schema(user_input or dict(entry.data)),  # type: ignore[arg-type]
-            errors=errors,
-        )
-
     @classmethod
     @callback
     def async_get_supported_subentry_types(
