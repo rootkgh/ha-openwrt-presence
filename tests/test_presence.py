@@ -63,3 +63,16 @@ def test_empty_observer_set_is_unavailable() -> None:
     result = aggregate_presence({}, CLIENT_ID)
     assert not result.available
     assert result.is_connected is None
+
+
+
+def test_unknown_from_healthy_observer_is_not_hidden_by_offline_peer() -> None:
+    """A usable unknown observation takes precedence over peer unavailability."""
+    stores = {
+        "ap-a": make_store("unknown"),
+        "ap-b": make_store("absent", available=False),
+    }
+
+    result = aggregate_presence(stores, CLIENT_ID)
+    assert result.available
+    assert result.is_connected is None
