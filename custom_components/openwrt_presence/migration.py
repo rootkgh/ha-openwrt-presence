@@ -462,9 +462,6 @@ def build_migration_preflight(
         ],
     }
 
-
-
-
 def build_migration_journal_proposal(
     inventory: dict[str, Any],
     reviewed_fingerprint: str,
