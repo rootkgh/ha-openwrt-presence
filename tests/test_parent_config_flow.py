@@ -1,8 +1,10 @@
 """Tests for parent entry and observer subentry setup flows."""
 
+from types import MappingProxyType
 from unittest.mock import AsyncMock, patch
 
 from homeassistant import config_entries
+from homeassistant.config_entries import ConfigSubentry
 from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.data_entry_flow import FlowResultType
 
@@ -85,17 +87,18 @@ async def test_add_second_observer_subentry(hass) -> None:
         domain=DOMAIN,
         unique_id=CONF_PARENT_ENTRY_UNIQUE_ID,
         data={},
-        subentries=[
-            {
-                "subentry_id": "observer-one",
-                "subentry_type": SUBENTRY_TYPE_OBSERVER,
-                "title": "Observer one",
-                "unique_id": AGENT_ID,
-                "data": DATA,
-            }
-        ],
     )
     entry.add_to_hass(hass)
+    hass.config_entries.async_add_subentry(
+        entry,
+        ConfigSubentry(
+            data=MappingProxyType(DATA),
+            subentry_type=SUBENTRY_TYPE_OBSERVER,
+            title="Observer one",
+            unique_id=AGENT_ID,
+            subentry_id="observer-one",
+        ),
+    )
     second_id = "ffeeddccbbaa99887766554433221100"
     second_data = {**DATA, CONF_AGENT_ID: second_id}
     with patch(
@@ -121,17 +124,18 @@ async def test_duplicate_observer_subentry_is_rejected(hass) -> None:
         domain=DOMAIN,
         unique_id=CONF_PARENT_ENTRY_UNIQUE_ID,
         data={},
-        subentries=[
-            {
-                "subentry_id": "observer-one",
-                "subentry_type": SUBENTRY_TYPE_OBSERVER,
-                "title": "Observer one",
-                "unique_id": AGENT_ID,
-                "data": DATA,
-            }
-        ],
     )
     entry.add_to_hass(hass)
+    hass.config_entries.async_add_subentry(
+        entry,
+        ConfigSubentry(
+            data=MappingProxyType(DATA),
+            subentry_type=SUBENTRY_TYPE_OBSERVER,
+            title="Observer one",
+            unique_id=AGENT_ID,
+            subentry_id="observer-one",
+        ),
+    )
     with patch(
         "custom_components.openwrt_presence.config_flow._validate_input",
         AsyncMock(return_value=(DATA, AGENT_ID)),

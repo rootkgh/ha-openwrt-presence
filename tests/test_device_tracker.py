@@ -1,8 +1,10 @@
 """Home Assistant entity behavior tests for the parent entry architecture."""
 
+from types import MappingProxyType
 from typing import cast
 from unittest.mock import AsyncMock, patch
 
+from homeassistant.config_entries import ConfigSubentry
 from homeassistant.const import STATE_HOME, STATE_NOT_HOME
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -83,9 +85,19 @@ def parent_entry(
         title="OpenWrt Presence",
         data={},
         options={CONF_ENABLE_NEW_TRACKERS: enable_new_trackers},
-        subentries=subentries,
     )
     entry.add_to_hass(hass)
+    for subentry in subentries:
+        hass.config_entries.async_add_subentry(
+            entry,
+            ConfigSubentry(
+                data=MappingProxyType(subentry["data"]),
+                subentry_type=subentry["subentry_type"],
+                title=subentry["title"],
+                unique_id=subentry["unique_id"],
+                subentry_id=subentry["subentry_id"],
+            ),
+        )
     return entry
 
 
