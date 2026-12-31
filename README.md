@@ -104,7 +104,7 @@ commit; see the [compatibility table](docs/protocol-compatibility.md).
 - recovers stream integrity from a new authoritative snapshot;
 - creates one shared client device per MAC, one source tracker per AP, and one Global Presence tracker; new trackers are disabled by default;
   and
-- supports reauthentication, reconfiguration, options, and clean unload.
+- supports per-observer endpoint reconfiguration, tracker-default options, and clean unload.
 
 ## Installation
 
