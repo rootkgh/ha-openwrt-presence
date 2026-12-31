@@ -141,7 +141,10 @@ class OpenWrtClientTracker(ScannerEntity):
         self._mac = client_id.removeprefix("mac:").upper()
         # Include a stable observer suffix so identical clients on separate APs
         # receive distinct Home Assistant entity IDs.
-        self._attr_name = f"AP {_observer_id(entry)[:8].lower()} · {self._mac}"
+        ap_suffix = _observer_id(entry)[:8].lower()
+        mac_slug = self._mac.lower().replace(":", "_")
+        self._attr_name = f"AP {ap_suffix} · {self._mac}"
+        self._attr_suggested_object_id = f"client_{mac_slug}_ap_{ap_suffix}"
         self._attr_mac_address = self._mac
 
     @property  # type: ignore[misc]
@@ -201,8 +204,10 @@ class OpenWrtGlobalClientTracker(ScannerEntity):
         self._coordinator = coordinator
         self._client_id = client_id
         self._mac = client_id.removeprefix("mac:").upper()
+        mac_slug = self._mac.lower().replace(":", "_")
         self._attr_mac_address = self._mac
         self._attr_name = f"Global Presence · {self._mac}"
+        self._attr_suggested_object_id = f"client_{mac_slug}_global_presence"
 
     @property  # type: ignore[misc]
     def device_info(self) -> DeviceInfo:
