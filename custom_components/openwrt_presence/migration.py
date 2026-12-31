@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from collections import Counter
+import hashlib
+import json
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -29,6 +31,7 @@ def build_migration_inventory(
     duplicate_observers = sorted(
         observer_id for observer_id, count in Counter(observer_ids).items() if count > 1
     )
+    blocked_reasons: list[str] = []
     source_entry_ids = {entry.entry_id for entry in legacy_entries}
     known_entry_ids = {entry.entry_id for entry in integration_entries}
     orphaned_entities = [
@@ -45,7 +48,6 @@ def build_migration_inventory(
         item.device_id for item in source_entities if item.device_id is not None
     }
     device_by_id = {item.id: item for item in devices}
-    blocked_reasons: list[str] = []
 
     if duplicate_observers:
         blocked_reasons.append("duplicate_observer_identity")
@@ -168,6 +170,92 @@ def build_migration_inventory(
         for mac, grouped in sorted(client_entities.items())
     ]
 
+    # Build a deterministic, read-only proposal for a future parent entry.
+    # This plan is descriptive only and never mutates Home Assistant registries.
+    merge_plan = []
+    for client in client_inventory:
+        mac = client["mac"]
+        source_ids = client["source_device_ids"]
+        client_blockers = []
+        if client["conflicting_device_metadata_fields"]:
+            client_blockers.append("conflicting_device_metadata")
+        if any(device_id not in device_by_id for device_id in source_ids):
+            client_blockers.append("missing_device_registry_record")
+        merge_plan.append(
+            {
+                "client_mac": mac,
+                "status": "review_required" if not client_blockers else "blocked",
+                "canonical_device": {
+                    "connection_type": "mac",
+                    "connection": mac,
+                    "name_default": f"Client {mac}",
+                },
+                "source_device_ids": source_ids,
+                "device_action": (
+                    "merge_into_single_mac_device"
+                    if len(source_ids) > 1
+                    else "retain_existing_mac_device"
+                ),
+                "entity_actions": [
+                    {
+                        "entity_id": item.entity_id,
+                        "unique_id": item.unique_id,
+                        "source_entry_id": item.config_entry_id,
+                        "target_owner": "future_parent_entry",
+                        "target_config_subentry_id": None,
+                        "preserve_entity_id": True,
+                        "preserve_unique_id": True,
+                        "preserve_registry_metadata": True,
+                        "attach_to_canonical_device": True,
+                    }
+                    for item in sorted(
+                        client_entities.get(mac, []),
+                        key=lambda item: item.entity_id,
+                    )
+                ],
+                "metadata_conflicts": client[
+                    "conflicting_device_metadata_fields"
+                ],
+                "blocked_reasons": client_blockers,
+            }
+        )
+
+    snapshot_payload = {
+        "entries": [
+            {
+                "entry_id": entry.entry_id,
+                "observer_id": entry.data.get(CONF_AGENT_ID),
+            }
+            for entry in sorted(legacy_entries, key=lambda entry: entry.entry_id)
+        ],
+        "entities": [
+            {
+                "entity_id": item.entity_id,
+                "unique_id": item.unique_id,
+                "config_entry_id": item.config_entry_id,
+                "config_subentry_id": getattr(item, "config_subentry_id", None),
+                "device_id": item.device_id,
+                "area_id": item.area_id,
+                "disabled_by": (
+                    item.disabled_by.value if item.disabled_by is not None else None
+                ),
+            }
+            for item in sorted(source_entities, key=lambda item: item.entity_id)
+        ],
+        "devices": [
+            {
+                "device_id": device_id,
+                "name_by_user": getattr(device_by_id[device_id], "name_by_user", None),
+                "area_id": device_by_id[device_id].area_id,
+                "labels": sorted(getattr(device_by_id[device_id], "labels", set())),
+            }
+            for device_id in sorted(source_device_ids & device_by_id.keys())
+        ],
+    }
+    snapshot_fingerprint = hashlib.sha256(
+        json.dumps(snapshot_payload, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+
     missing_devices = sorted(source_device_ids - device_by_id.keys())
     if missing_devices:
         blocked_reasons.append("missing_device_registry_record")
@@ -253,6 +341,8 @@ def build_migration_inventory(
         ],
         "devices": device_inventory,
         "clients": client_inventory,
+        "merge_plan": merge_plan,
+        "snapshot_fingerprint": snapshot_fingerprint,
         "blocked_reasons": sorted(set(blocked_reasons)),
         "warnings": [
             "This inventory does not authorize migration or cleanup.",
