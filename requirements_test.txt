@@ -1,4 +1,6 @@
 # Keep the Home Assistant test helpers aligned with the HA release.
 pytest-homeassistant==2026.12.3
+# Home Assistant's test fixtures still patch this compatibility helper.
+habluetooth<10
 mypy==2.5.0
 ruff==0.17.8
