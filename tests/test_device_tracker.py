@@ -128,8 +128,8 @@ async def test_parent_setup_creates_ap_and_global_trackers_on_one_client(
     assert sum(state.state == STATE_HOME for state in trackers) == 2
     assert sum(state.state == STATE_NOT_HOME for state in trackers) == 1
 
-    device = dr.async_get(hass).async_get_device(
-        connections={(dr.CONNECTION_NETWORK_MAC, "02:00:00:00:00:01")}
+    device = dr.async_get(hass).async_get_device_by_connection(
+        (dr.CONNECTION_NETWORK_MAC, "02:00:00:00:00:01"), entry.entry_id
     )
     assert device is not None
     assert device.name == "Client 02:00:00:00:00:01"
