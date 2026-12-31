@@ -92,9 +92,9 @@ def test_parse_client_accepts_empty_dhcp_metadata() -> None:
 
 def test_parse_client_validates_ip_address() -> None:
     """A supplied DHCP address must be a valid IPv4 or IPv6 address."""
-    parsed = parse_client({
-        **client(), "hostname": "phone", "ip_address": "192.168.1.50"
-    })
+    parsed = parse_client(
+        {**client(), "hostname": "phone", "ip_address": "192.168.1.50"}
+    )
     assert parsed.hostname == "phone"
     assert parsed.ip_address == "192.168.1.50"
 
