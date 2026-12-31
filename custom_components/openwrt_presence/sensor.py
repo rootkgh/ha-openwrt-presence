@@ -31,7 +31,6 @@ class OpenWrtObserverStatusSensor(SensorEntity):
     _attr_name = "Observer Status"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_should_poll = False
-    _attr_translation_key = "observer_status"
 
     def __init__(self, entry: OpenWrtPresenceConfigEntry) -> None:
         self._entry = entry
