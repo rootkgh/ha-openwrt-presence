@@ -58,6 +58,40 @@ def build_migration_inventory(
     ):
         blocked_reasons.append("global_tracker_unique_id_collision")
 
+    # Group legacy trackers by their MAC suffix. The same client is expected
+    # to have one legacy device per observer, but those devices may carry
+    # conflicting user metadata that must be reviewed before consolidation.
+    client_entities: dict[str, list[Any]] = {}
+    device_macs: dict[str, set[str]] = {}
+    for item in source_entities:
+        if item.domain != "device_tracker" or "_mac:" not in item.unique_id:
+            continue
+        mac = item.unique_id.split("_mac:", 1)[1].upper()
+        client_entities.setdefault(mac, []).append(item)
+        if item.device_id is not None:
+            device_macs.setdefault(item.device_id, set()).add(mac)
+
+    if any(len(macs) > 1 for macs in device_macs.values()):
+        blocked_reasons.append("device_shared_by_multiple_clients")
+
+    client_inventory = [
+        {
+            "mac": mac,
+            "entity_ids": sorted(item.entity_id for item in grouped),
+            "source_device_ids": sorted(
+                {item.device_id for item in grouped if item.device_id is not None}
+            ),
+            "source_entry_ids": sorted({item.config_entry_id for item in grouped}),
+            "areas": sorted(
+                {item.area_id for item in grouped if item.area_id is not None}
+            ),
+            "requires_device_metadata_review": len(
+                {item.device_id for item in grouped if item.device_id is not None}
+            ) > 1,
+        }
+        for mac, grouped in sorted(client_entities.items())
+    ]
+
     missing_devices = sorted(source_device_ids - device_by_id.keys())
     if missing_devices:
         blocked_reasons.append("missing_device_registry_record")
@@ -122,10 +156,12 @@ def build_migration_inventory(
         "entries": entry_inventory,
         "entities": entity_inventory,
         "devices": device_inventory,
+        "clients": client_inventory,
         "blocked_reasons": sorted(set(blocked_reasons)),
         "warnings": [
             "This inventory does not authorize migration or cleanup.",
             "Entity IDs, unique IDs, areas, and disabled states require manual review.",
+            "Duplicate per-observer client devices require metadata review before consolidation.",
             "Credentials and connection data are intentionally excluded.",
         ],
     }
