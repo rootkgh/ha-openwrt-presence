@@ -11,6 +11,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import ObserverClient
+from .config_flow import SUBENTRY_TYPE_OBSERVER
 from .const import (
     CONF_AGENT_ID,
     CONF_TOKEN,
@@ -19,7 +20,6 @@ from .const import (
     DOMAIN,
     PLATFORMS,
 )
-from .config_flow import SUBENTRY_TYPE_OBSERVER
 from .manager import ConnectionManager
 from .models import ObserverInfo
 from .runtime import ObserverRuntimeData, OpenWrtPresenceRuntimeData

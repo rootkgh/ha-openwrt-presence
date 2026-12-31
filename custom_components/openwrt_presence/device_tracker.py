@@ -27,7 +27,7 @@ async def async_setup_entry(
     known.update(_registered_client_ids(hass, entry))
 
     def add_client(client_id: str) -> None:
-        for subentry_id, observer in runtime.observers.items():
+        for subentry_id in runtime.observers.keys():
             async_add_entities(
                 [OpenWrtClientTracker(entry, client_id, subentry_id)],
                 config_subentry_id=subentry_id,
