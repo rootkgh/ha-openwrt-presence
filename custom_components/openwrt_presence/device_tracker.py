@@ -13,8 +13,20 @@ from . import OpenWrtPresenceConfigEntry
 from .config_flow import CONF_ENABLE_NEW_TRACKERS
 from .const import DOMAIN
 from .presence import aggregate_presence
+from .runtime import ObserverRuntimeData
 
 PARALLEL_UPDATES = 0
+
+
+def _observer_display_name(observer: ObserverRuntimeData) -> str:
+    """Return a concise AP label instead of a raw Zeroconf service FQDN."""
+    title = observer.subentry.title.strip()
+    suffix = "._openwrt-presence-agent._tcp.local."
+    title = title.removesuffix(suffix)
+    prefix = "openwrt-presence-agent-"
+    if title.startswith(prefix):
+        return f"AP {title[len(prefix) :]}"
+    return str(title)
 
 
 async def async_setup_entry(
@@ -65,7 +77,7 @@ def _registered_client_ids(
 class OpenWrtClientTracker(BaseScannerEntity):
     """Represent one AP's observation or the global aggregate for a client."""
 
-    _attr_has_entity_name = True
+    _attr_has_entity_name = False
     _attr_should_poll = False
     _attr_source_type = SourceType.ROUTER
 
@@ -89,7 +101,10 @@ class OpenWrtClientTracker(BaseScannerEntity):
             self._store = None
         else:
             observer = entry.runtime_data.observers[subentry_id]
-            self._attr_name = f"{observer.subentry.title} Presence"
+            # Keep the AP label concise and include the MAC just like the
+            # global tracker so entity-wide lists remain unambiguous.
+            ap_name = _observer_display_name(observer)
+            self._attr_name = f"{ap_name} Presence ({self._mac})"
             self._unique_id = f"{observer.info.agent_id}_mac:{self._mac.lower()}"
             self._store = observer.store
 

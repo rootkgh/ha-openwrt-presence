@@ -1,6 +1,6 @@
 """Tests for shared client devices and per-AP/global trackers."""
 
-from types import MappingProxyType
+from types import MappingProxyType, SimpleNamespace
 from unittest.mock import patch
 
 from homeassistant.config_entries import ConfigSubentry
@@ -36,7 +36,7 @@ def _observer_data(agent_id: str, host: str) -> dict:
     }
 
 
-def _parent_entry(hass) -> MockConfigEntry:
+def _parent_entry(hass, *, first_title: str = "W1700K") -> MockConfigEntry:
     entry = MockConfigEntry(
         domain=DOMAIN,
         unique_id="openwrt_presence_parent",
@@ -46,7 +46,7 @@ def _parent_entry(hass) -> MockConfigEntry:
     )
     entry.add_to_hass(hass)
     for agent_id, host, title, subentry_id in (
-        (AGENT_ID, "router.local", "W1700K", "observer-one"),
+        (AGENT_ID, "router.local", first_title, "observer-one"),
         (SECOND_AGENT_ID, "be5000.local", "BE5000", "observer-two"),
     ):
         hass.config_entries.async_add_subentry(
@@ -125,6 +125,16 @@ async def test_two_aps_create_one_client_device_and_three_trackers(hass) -> None
         in global_state.attributes["friendly_name"]
     )
 
+    source_names = {
+        hass.states.get(item.entity_id).attributes["friendly_name"]
+        for item in entities
+        if not item.unique_id.startswith("global_mac:")
+    }
+    assert source_names == {
+        "Client 02:00:00:00:00:01 W1700K Presence (02:00:00:00:00:01)",
+        "Client 02:00:00:00:00:01 BE5000 Presence (02:00:00:00:00:01)",
+    }
+
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
@@ -202,4 +212,56 @@ async def test_unreachable_observer_does_not_block_other_ap(hass) -> None:
     assert start.await_count == 2
     status_values = {state.state for state in hass.states.async_all("sensor")}
     assert status_values == {"online", "offline"}
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_zeroconf_service_name_is_shortened_in_tracker(hass) -> None:
+    """Raw Zeroconf FQDNs are shortened before appearing in entity names."""
+    entry = _parent_entry(
+        hass,
+        first_title="openwrt-presence-agent-8a557fd2._openwrt-presence-agent._tcp.local.",
+    )
+    from custom_components.openwrt_presence.device_tracker import _observer_display_name
+
+    first = entry.subentries["observer-one"]
+    assert _observer_display_name(SimpleNamespace(subentry=first)) == "AP 8a557fd2"
+    zeroconf_observer = SimpleNamespace(
+        subentry=SimpleNamespace(
+            title="openwrt-presence-agent-8a557fd2._openwrt-presence-agent._tcp.local."
+        )
+    )
+    assert _observer_display_name(zeroconf_observer) == "AP 8a557fd2"
+
+    async def start_with_snapshot(manager, *, wait_for_snapshot=True) -> None:
+        manager._store.apply_snapshot(
+            parse_snapshot(snapshot("present")), available=True
+        )
+
+    with (
+        patch(
+            "custom_components.openwrt_presence.ObserverClient.async_get_info",
+            side_effect=[
+                parse_info(info()),
+                parse_info({**info(), "agent_id": SECOND_AGENT_ID}),
+            ],
+        ),
+        patch(
+            "custom_components.openwrt_presence.ConnectionManager.async_start",
+            autospec=True,
+            side_effect=start_with_snapshot,
+        ),
+    ):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+    registry = er.async_get(hass)
+    entity_id = registry.async_get_entity_id(
+        "device_tracker", DOMAIN, f"{AGENT_ID}_mac:02:00:00:00:00:01"
+    )
+    assert entity_id is not None
+    state = hass.states.get(entity_id)
+    assert state is not None
+    assert state.attributes["friendly_name"] == (
+        "Client 02:00:00:00:00:01 AP 8a557fd2 Presence (02:00:00:00:00:01)"
+    )
     assert await hass.config_entries.async_unload(entry.entry_id)
