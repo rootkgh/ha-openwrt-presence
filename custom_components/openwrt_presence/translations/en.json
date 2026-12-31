@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Connect to an OpenWrt Presence Agent",
-        "description": "Enter the local observer API connection details.",
+        "description": "Enter the local observer API connection details. The first observer creates the parent integration entry.",
         "data": {
           "host": "Host",
           "port": "Port",
@@ -49,11 +49,12 @@
       "unknown": "Unexpected error while connecting to the observer."
     },
     "abort": {
-      "already_configured": "This observer is already configured.",
+      "already_configured": "This observer or parent integration is already configured.",
       "invalid_discovery": "The discovery announcement did not include a valid observer identity.",
       "reauth_successful": "Reauthentication was successful.",
       "reconfigure_successful": "Reconfiguration was successful.",
-      "unique_id_mismatch": "The connection details belong to a different observer."
+      "unique_id_mismatch": "The connection details belong to a different observer.",
+      "observer_added": "The observer was added to the existing OpenWrt Presence entry."
     }
   },
   "options": {
@@ -65,6 +66,45 @@
           "enable_new_trackers": "Enable newly observed trackers by default"
         }
       }
+    }
+  },
+  "config_subentries": {
+    "observer": {
+      "entry_type": "OpenWrt observer",
+      "initiate_flow": {
+        "user": "Add observer",
+        "reconfigure": "Reconfigure observer"
+      },
+      "step": {
+        "user": {
+          "title": "Add an OpenWrt observer",
+          "description": "Enter the local observer API connection details.",
+          "data": {
+            "host": "Host",
+            "port": "Port",
+            "token": "Bearer token",
+            "use_ssl": "Use TLS",
+            "verify_ssl": "Verify TLS certificate"
+          }
+        },
+        "reconfigure": {
+          "title": "Reconfigure OpenWrt observer",
+          "description": "Update the connection details. The observer identity must remain the same.",
+          "data": {
+            "host": "Host",
+            "port": "Port",
+            "token": "Bearer token",
+            "use_ssl": "Use TLS",
+            "verify_ssl": "Verify TLS certificate"
+          }
+        }
+      }
+    }
+  },
+  "services": {
+    "migration_preview": {
+      "name": "Preview legacy migration",
+      "description": "Generate a read-only inventory of legacy OpenWrt Presence entries, devices, and entities. This service never changes registries or configuration."
     }
   }
 }

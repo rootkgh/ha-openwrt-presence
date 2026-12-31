@@ -5,7 +5,7 @@ from typing import Final
 from homeassistant.const import Platform
 
 DOMAIN: Final = "openwrt_presence"
-PLATFORMS: Final = (Platform.DEVICE_TRACKER,)
+PLATFORMS: Final = (Platform.DEVICE_TRACKER, Platform.SENSOR)
 
 CONF_TOKEN: Final = "token"
 CONF_USE_SSL: Final = "use_ssl"
@@ -29,3 +29,5 @@ MAX_STRING_LENGTH: Final = 512
 EVENT_CLIENT_CHANGED: Final = "client_changed"
 EVENT_CLIENT_ADDED: Final = "client_added"
 EVENT_AVAILABILITY_CHANGED: Final = "availability_changed"
+
+SERVICE_MIGRATION_PREVIEW: Final = "migration_preview"

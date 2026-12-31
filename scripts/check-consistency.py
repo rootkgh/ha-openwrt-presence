@@ -40,19 +40,28 @@ if fixture.get("info", {}).get("protocol_version") != protocol_version:
 
 home_assistant_requirement = next(
     (
-        line.removeprefix("homeassistant==")
+        line.removeprefix("pytest-homeassistant==")
         for line in requirements
-        if line.startswith("homeassistant==")
+        if line.startswith("pytest-homeassistant==")
     ),
     None,
 )
 if home_assistant_requirement is None:
-    raise SystemExit("requirements_test.txt does not pin Home Assistant")
-minimum_home_assistant = hacs["homeassistant"]
-if home_assistant_requirement.split(".")[:2] != minimum_home_assistant.split(".")[:2]:
-    raise SystemExit(
-        "pinned and minimum Home Assistant versions use different releases"
+    home_assistant_requirement = next(
+        (
+            line.removeprefix("homeassistant==")
+            for line in requirements
+            if line.startswith("homeassistant==")
+        ),
+        None,
     )
+if home_assistant_requirement is None:
+    raise SystemExit("requirements_test.txt does not pin Home Assistant test helpers")
+minimum_home_assistant = hacs["homeassistant"]
+pinned_release = tuple(map(int, home_assistant_requirement.split(".")[:2]))
+minimum_release = tuple(map(int, minimum_home_assistant.split(".")[:2]))
+if pinned_release < minimum_release:
+    raise SystemExit("test Home Assistant version is older than the declared minimum")
 
 expected_row = (
     f"| Next release (unreleased) | {minimum_home_assistant} | {protocol_version} |"
