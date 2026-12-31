@@ -349,6 +349,7 @@ class OpenWrtPresenceOptionsFlow(config_entries.OptionsFlow):
             ),
         )
 
+
 class OpenWrtPresenceObserverSubentryFlow(config_entries.ConfigSubentryFlow):
     """Add another independently managed observer to the parent entry."""
 
