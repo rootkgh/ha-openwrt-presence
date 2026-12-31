@@ -1,4 +1,4 @@
-"""Typed parent-entry and observer runtime data."""
+"""Typed runtime resources for one parent entry and its AP observers."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from .store import ObserverStore
 
 @dataclass(slots=True)
 class ObserverRuntimeData:
-    """Runtime resources owned by one observer subentry."""
+    """Resources owned by one observer subentry."""
 
     subentry: ConfigSubentry
     client: ObserverClient
@@ -25,17 +25,13 @@ class ObserverRuntimeData:
 
 @dataclass(slots=True)
 class OpenWrtPresenceRuntimeData:
-    """Runtime resources shared by one parent config entry."""
+    """All independent observers managed by one parent config entry."""
 
     observers: dict[str, ObserverRuntimeData]
-    legacy_store: ObserverStore | None = None
-    legacy_manager: ConnectionManager | None = None
-    legacy_client: ObserverClient | None = None
-    legacy_info: ObserverInfo | None = None
 
     @property
     def stores(self) -> dict[str, ObserverStore]:
-        """Return all active observer stores keyed by subentry ID."""
+        """Return observer stores keyed by subentry ID."""
         return {
             subentry_id: observer.store
             for subentry_id, observer in self.observers.items()
