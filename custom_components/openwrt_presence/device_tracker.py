@@ -31,11 +31,10 @@ async def async_setup_entry(
     _async_migrate_legacy_entity_ids(hass, entry)
     _async_migrate_legacy_global_entity_ids(hass)
     known = set(store.clients) | _registered_client_ids(hass, entry)
+    coordinator = get_global_presence(hass)
 
     def entity(client_id: str) -> OpenWrtClientTracker:
-        return OpenWrtClientTracker(entry, store, client_id)
-
-    async_add_entities(entity(client_id) for client_id in sorted(known))
+        return OpenWrtClientTracker(entry, store, client_id, coordinator)
 
     @callback
     def async_client_added(client_id: str) -> None:
@@ -46,7 +45,6 @@ async def async_setup_entry(
 
     entry.async_on_unload(store.subscribe_new_clients(async_client_added))
 
-    coordinator = get_global_presence(hass)
     global_known: set[str] = set()
 
     @callback
@@ -61,6 +59,8 @@ async def async_setup_entry(
         )
 
     coordinator.register(entry.entry_id, store, async_global_clients_added)
+    coordinator.async_migrate_client_entities()
+    async_add_entities(entity(client_id) for client_id in sorted(known))
 
 
 @callback
@@ -162,9 +162,11 @@ class OpenWrtClientTracker(ScannerEntity):
         entry: OpenWrtPresenceConfigEntry,
         store: ObserverStore,
         client_id: str,
+        coordinator: GlobalPresenceCoordinator,
     ) -> None:
         self._entry = entry
         self._store = store
+        self._coordinator = coordinator
         self._client_id = client_id
         self._mac = client_id.removeprefix("mac:").upper()
         # Include a stable observer suffix so identical clients on separate APs
@@ -211,6 +213,9 @@ class OpenWrtClientTracker(ScannerEntity):
     async def async_added_to_hass(self) -> None:
         """Subscribe only while the entity is enabled and loaded."""
         await super().async_added_to_hass()
+        self._coordinator.async_link_entity_to_client_device(
+            self.entity_id, self._client_id
+        )
         self.async_on_remove(
             self._store.subscribe_client(self._client_id, self._async_write)
         )
@@ -273,6 +278,9 @@ class OpenWrtGlobalClientTracker(ScannerEntity):
     async def async_added_to_hass(self) -> None:
         """Subscribe while this global entity is loaded."""
         await super().async_added_to_hass()
+        self._coordinator.async_link_entity_to_client_device(
+            self.entity_id, self._client_id
+        )
         self.async_on_remove(
             self._coordinator.subscribe_client(self._client_id, self._async_write)
         )
