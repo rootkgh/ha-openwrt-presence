@@ -4,6 +4,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import re
+import tempfile
+from pathlib import Path
 from collections import Counter
 from collections.abc import Mapping
 from datetime import date, datetime
@@ -33,6 +37,91 @@ def _backup_json_default(value: Any) -> Any:
 def _backup_json_copy(value: Any) -> Any:
     """Return a detached JSON-compatible copy or fail closed."""
     return json.loads(json.dumps(value, default=_backup_json_default))
+
+
+
+def persist_secure_migration_backup_payload(
+    payload: dict[str, Any], config_dir: str | Path
+) -> dict[str, Any]:
+    """Persist a complete sensitive backup atomically with restrictive access.
+
+    This helper returns metadata only. It never returns, logs, or exposes the
+    credential-bearing payload. A successful return means the file was
+    fsynced, read back, hash-checked, and parsed back to the same JSON value.
+    """
+    migration_id = payload.get("migration_id")
+    if not isinstance(migration_id, str) or not re.fullmatch(
+        r"[A-Za-z0-9_-]{1,80}", migration_id
+    ):
+        raise ValueError("migration_id contains unsupported characters")
+    if payload.get("sensitive") is not True or payload.get("complete") is not True:
+        raise ValueError("Only complete sensitive backup payloads may be persisted")
+    if payload.get("credentials_may_be_present") is not True:
+        raise ValueError("Backup sensitivity marker is required")
+
+    config_path = Path(config_dir)
+    backup_dir = config_path / "openwrt_presence_backups"
+    if backup_dir.is_symlink():
+        raise OSError("Backup directory must not be a symbolic link")
+    backup_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if backup_dir.is_symlink() or not backup_dir.is_dir():
+        raise OSError("Backup directory is not a safe directory")
+    os.chmod(backup_dir, 0o700)
+
+    target = backup_dir / f"{migration_id}.json"
+    encoded = json.dumps(
+        payload,
+        default=_backup_json_default,
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    expected_hash = hashlib.sha256(encoded).hexdigest()
+    fd, temporary_name = tempfile.mkstemp(prefix=".pending-", dir=backup_dir)
+    temporary = Path(temporary_name)
+    committed = False
+    try:
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(encoded)
+            stream.flush()
+            os.fsync(stream.fileno())
+
+        # A hard link commits the fully written temporary file atomically and
+        # refuses to overwrite an earlier backup with the same migration ID.
+        os.link(temporary, target, follow_symlinks=False)
+        committed = True
+        temporary.unlink()
+        directory_fd = os.open(backup_dir, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
+
+        read_back = target.read_bytes()
+        actual_hash = hashlib.sha256(read_back).hexdigest()
+        if actual_hash != expected_hash:
+            raise OSError("Backup read-back hash mismatch")
+        restored = json.loads(read_back)
+        if restored != payload:
+            raise OSError("Backup read-back content mismatch")
+        if target.is_symlink() or (target.stat().st_mode & 0o777) != 0o600:
+            raise OSError("Backup file permissions or type are unsafe")
+        return {
+            "migration_id": migration_id,
+            "path": str(target),
+            "sha256": actual_hash,
+            "size_bytes": len(read_back),
+            "persisted": True,
+            "read_back_verified": True,
+            "mutation_performed": False,
+        }
+    except Exception:
+        if committed:
+            target.unlink(missing_ok=True)
+        raise
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def build_secure_migration_backup_payload(
