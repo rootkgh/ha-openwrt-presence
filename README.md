@@ -179,11 +179,17 @@ remove the individual router trackers.
   configured observer is unavailable or not loaded. This prevents a disconnected
   router from creating a false departure.
 
+Each configured router also has its own independent **Observe** device.
+Its diagnostic **Observer Status** sensor reports online/offline connectivity;
+the agent ID, version, capabilities, and latest stream sequence are available
+as sensor attributes. These Observe devices are separate from client devices.
+
 The Global Presence entity is enabled by default. Source-specific trackers keep
 their existing enablement choices; existing source trackers disabled by the
-integration are not automatically enabled. Global entities use the same MAC-address
-device in Home Assistant and remain a single entity when the observer that
-initially created them is unloaded while another configured observer remains.
+integration are not automatically enabled. AP-specific and Global Presence
+entities for the same MAC share one **Client** device in Home Assistant.
+Global entities remain a single entity when the observer that initially
+created them is unloaded while another configured observer remains.
 
 Home Assistant 2026.7 supports associating a connection tracker with a zone in
 the entity's settings. The default associated zone is Home.
