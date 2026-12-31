@@ -708,6 +708,7 @@ def test_secure_backup_does_not_overwrite_existing_backup(tmp_path):
         "sensitive": True,
         "credentials_may_be_present": True,
         "complete": True,
+        "config_entries": [{"entry_id": "entry-a"}],
     }
     persist_secure_migration_backup_payload(payload, tmp_path)
 
@@ -717,3 +718,19 @@ def test_secure_backup_does_not_overwrite_existing_backup(tmp_path):
         pass
     else:
         raise AssertionError("Existing backup must never be overwritten")
+
+
+def test_secure_backup_rejects_payload_without_config_entries(tmp_path):
+    payload = {
+        "migration_id": "migration_without_entries",
+        "sensitive": True,
+        "credentials_may_be_present": True,
+        "complete": True,
+    }
+
+    try:
+        persist_secure_migration_backup_payload(payload, tmp_path)
+    except ValueError as err:
+        assert "Config Entry" in str(err)
+    else:
+        raise AssertionError("Backup without Config Entries must be rejected")
