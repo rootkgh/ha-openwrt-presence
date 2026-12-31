@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 import re
 from dataclasses import dataclass
 from datetime import datetime
@@ -181,7 +182,6 @@ def parse_client(value: Any) -> Client:
         if not isinstance(ip_address, str) or len(ip_address) > 45:
             raise ProtocolError("ip_address must be a bounded string")
         if ip_address:
-            import ipaddress
             try:
                 ipaddress.ip_address(ip_address)
             except ValueError as err:
