@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 import tempfile
 from collections import Counter
 from collections.abc import Mapping
@@ -124,6 +125,52 @@ def persist_secure_migration_backup_payload(
     finally:
         temporary.unlink(missing_ok=True)
 
+
+def verify_secure_migration_backup(
+    migration_id: str, config_dir: str | Path, expected_sha256: str
+) -> dict[str, Any]:
+    """Verify a persisted backup without returning or applying its contents."""
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", migration_id):
+        raise ValueError("migration_id contains unsupported characters")
+    if not re.fullmatch(r"[a-f0-9]{64}", expected_sha256):
+        raise ValueError("expected_sha256 must be a SHA-256 hex digest")
+    backup_dir = Path(config_dir) / "openwrt_presence_backups"
+    if backup_dir.is_symlink() or not backup_dir.is_dir():
+        raise OSError("Backup directory is missing or unsafe")
+    if (backup_dir.stat().st_mode & 0o777) != 0o700:
+        raise OSError("Backup directory permissions are unsafe")
+    target = backup_dir / f"{migration_id}.json"
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(target, flags)
+    try:
+        file_stat = os.fstat(fd)
+        if not stat.S_ISREG(file_stat.st_mode) or (file_stat.st_mode & 0o777) != 0o600:
+            raise OSError("Backup file type or permissions are unsafe")
+        with os.fdopen(fd, "rb") as stream:
+            fd = -1
+            content = stream.read()
+    finally:
+        if fd >= 0:
+            os.close(fd)
+    actual_hash = hashlib.sha256(content).hexdigest()
+    if actual_hash != expected_sha256:
+        raise OSError("Backup SHA-256 verification failed")
+    payload = json.loads(content)
+    if (
+        payload.get("migration_id") != migration_id
+        or payload.get("sensitive") is not True
+        or payload.get("complete") is not True
+        or not payload.get("config_entries")
+    ):
+        raise ValueError("Backup payload metadata is incomplete or inconsistent")
+    return {
+        "migration_id": migration_id,
+        "sha256": actual_hash,
+        "size_bytes": len(content),
+        "persisted": True,
+        "read_back_verified": True,
+        "restore_applied": False,
+    }
 
 def build_secure_migration_backup_payload(
     entries: list[Any],
