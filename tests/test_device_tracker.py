@@ -274,6 +274,7 @@ async def test_zeroconf_service_name_is_shortened_in_tracker(hass) -> None:
     )
     assert await hass.config_entries.async_unload(entry.entry_id)
 
+
 async def test_hostname_from_primary_observer_updates_all_ap_names(hass) -> None:
     """A hostname from the primary DHCP observer is shared by every AP."""
     entry = _parent_entry(hass)
@@ -332,9 +333,14 @@ async def test_hostname_from_primary_observer_updates_all_ap_names(hass) -> None
         sequence=6,
     )
     await hass.async_block_till_done()
-    assert dr.async_get(hass).async_get_device(
-        connections={(dr.CONNECTION_NETWORK_MAC, "02:00:00:00:00:01")}
-    ).name == "Galaxy-S25"
+    assert (
+        dr.async_get(hass)
+        .async_get_device(
+            connections={(dr.CONNECTION_NETWORK_MAC, "02:00:00:00:00:01")}
+        )
+        .name
+        == "Galaxy-S25"
+    )
     assert hass.states.get(ap2_entity_id).attributes["friendly_name"] == (
         "Galaxy-S25 BE5000 Presence"
     )
@@ -342,18 +348,28 @@ async def test_hostname_from_primary_observer_updates_all_ap_names(hass) -> None
     primary.update_client(parse_client(client("present")), sequence=7)
     await hass.async_block_till_done()
     # When the preferred observer loses its hostname, use the next observer.
-    assert dr.async_get(hass).async_get_device(
-        connections={(dr.CONNECTION_NETWORK_MAC, "02:00:00:00:00:01")}
-    ).name == "Old-Device-Name"
+    assert (
+        dr.async_get(hass)
+        .async_get_device(
+            connections={(dr.CONNECTION_NETWORK_MAC, "02:00:00:00:00:01")}
+        )
+        .name
+        == "Old-Device-Name"
+    )
     assert hass.states.get(ap2_entity_id).attributes["friendly_name"] == (
         "Old-Device-Name BE5000 Presence"
     )
 
     secondary.update_client(parse_client(client("present")), sequence=6)
     await hass.async_block_till_done()
-    assert dr.async_get(hass).async_get_device(
-        connections={(dr.CONNECTION_NETWORK_MAC, "02:00:00:00:00:01")}
-    ).name == "02:00:00:00:00:01"
+    assert (
+        dr.async_get(hass)
+        .async_get_device(
+            connections={(dr.CONNECTION_NETWORK_MAC, "02:00:00:00:00:01")}
+        )
+        .name
+        == "02:00:00:00:00:01"
+    )
     assert hass.states.get(ap2_entity_id).attributes["friendly_name"] == (
         "02:00:00:00:00:01 BE5000 Presence"
     )
