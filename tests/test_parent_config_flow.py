@@ -60,7 +60,7 @@ async def test_initial_flow_creates_parent_and_first_observer(hass) -> None:
 
 async def test_parent_entry_is_unique(hass) -> None:
     """Only one parent entry can be created."""
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     MockConfigEntry(
         domain=DOMAIN,
@@ -81,7 +81,7 @@ async def test_parent_entry_is_unique(hass) -> None:
 
 async def test_add_second_observer_subentry(hass) -> None:
     """A second validated observer is attached to the existing parent."""
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     entry = MockConfigEntry(
         domain=DOMAIN,
@@ -118,7 +118,7 @@ async def test_add_second_observer_subentry(hass) -> None:
 
 async def test_duplicate_observer_subentry_is_rejected(hass) -> None:
     """An observer identity cannot be added twice to one parent."""
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     entry = MockConfigEntry(
         domain=DOMAIN,
