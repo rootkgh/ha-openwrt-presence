@@ -248,3 +248,24 @@ preview response or logs. The proposal is not written to disk and cannot
 execute registry changes; durable journal storage and actual rollback remain
 unimplemented.
 \n
+
+### Sensitive backup payload builder (implemented; memory only)
+
+A separate pure helper, `build_secure_migration_backup_payload`, now builds
+a detached JSON-compatible before-image for the sensitive portion of a future
+backup. Unlike the public preview, it intentionally includes complete
+integration Config Entry `data` and `options`, which may contain bearer
+tokens or other credentials. It also captures the affected device and entity
+registry records, foreign entities attached to affected devices (for restore
+context), and referenced area and label records.
+
+The helper validates JSON serialization and fails closed on unsupported
+values. Its result is explicitly marked sensitive, not persisted, not
+read-back-verified, and mutation-free. It is an internal in-memory building
+block only: it is not registered as a Home Assistant action, must never be
+logged or returned to a user-facing service, and does not yet create a file,
+set restrictive file permissions, encrypt secrets, verify durable read-back,
+or implement restoration. No registry mutation may begin based on this
+payload alone. A later step must choose and test a local-only storage method,
+verify restrictive access controls and read-back integrity, and prove restore
+from a separately isolated Home Assistant instance before any live migration.
