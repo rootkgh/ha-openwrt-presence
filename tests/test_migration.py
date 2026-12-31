@@ -1,5 +1,6 @@
 """Tests for read-only migration inventory."""
 
+import json
 from datetime import UTC, datetime
 from enum import Enum
 from types import SimpleNamespace
@@ -663,7 +664,7 @@ def test_secure_backup_persists_atomically_with_restrictive_permissions(tmp_path
     assert result["sha256"]
     assert backup_dir.stat().st_mode & 0o777 == 0o700
     assert backup_file.stat().st_mode & 0o777 == 0o600
-    assert __import__("json").loads(backup_file.read_text()) == payload
+    assert json.loads(backup_file.read_text()) == payload
     assert not list(backup_dir.glob(".pending-*"))
 
 
