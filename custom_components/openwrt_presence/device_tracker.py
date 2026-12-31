@@ -78,7 +78,9 @@ def _registered_client_ids(
 class OpenWrtClientTracker(BaseScannerEntity):
     """Represent one AP's observation or the global aggregate for a client."""
 
-    _attr_has_entity_name = True
+    # Keep the full client-prefixed name visible in automation/entity pickers.
+    # With has_entity_name=True Home Assistant may show only the AP suffix.
+    _attr_has_entity_name = False
     _attr_should_poll = False
     _attr_source_type = SourceType.ROUTER
 
@@ -124,8 +126,8 @@ class OpenWrtClientTracker(BaseScannerEntity):
         return self._hostname() or self._mac
 
     def _entity_name(self) -> str:
-        """Return the AP/global label; Home Assistant prefixes the device name."""
-        return self._base_name
+        """Return a self-contained name that identifies the client and observer."""
+        return f"{self._device_name()} {self._base_name}"
 
     @property
     def device_info(self) -> DeviceInfo:
