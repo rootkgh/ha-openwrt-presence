@@ -270,7 +270,7 @@ class OpenWrtGlobalClientTracker(ScannerEntity):
         """Keep one stable global identity per MAC, independent of AP ownership."""
         return f"global_{self._client_id}"
 
-    @property
+    @property  # type: ignore[misc]
     def device_info(self) -> DeviceInfo:
         """Attach the global tracker to the same MAC-based device."""
         metadata = self._metadata()
