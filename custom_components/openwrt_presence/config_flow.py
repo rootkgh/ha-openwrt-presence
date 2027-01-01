@@ -49,6 +49,25 @@ CONF_PARENT_ENTRY_UNIQUE_ID = "openwrt_presence_parent"
 SUBENTRY_TYPE_OBSERVER = "observer"
 
 
+def _find_parent_entry(hass: Any) -> config_entries.ConfigEntry | None:
+    """Find the single OpenWrt Presence parent independently of flow timing."""
+    return next(
+        (
+            entry
+            for entry in hass.config_entries.async_entries(DOMAIN)
+            if entry.unique_id == CONF_PARENT_ENTRY_UNIQUE_ID
+        ),
+        None,
+    )
+
+
+def _has_observer(parent: config_entries.ConfigEntry, agent_id: str) -> bool:
+    """Return whether this persistent Agent identity is already configured."""
+    return any(
+        subentry.unique_id == agent_id for subentry in parent.subentries.values()
+    )
+
+
 def _schema(defaults: dict[str, Any], *, include_name: bool = True) -> vol.Schema:
     schema: dict[Any, Any] = {
         vol.Required(CONF_HOST, default=defaults.get(CONF_HOST, "")): TextSelector(),
@@ -152,14 +171,9 @@ class OpenWrtPresenceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             or any(char not in "0123456789abcdef" for char in agent_id)
         ):
             return self.async_abort(reason="invalid_discovery")
-        parent = self.hass.config_entries.async_entry_for_domain_unique_id(
-            DOMAIN, CONF_PARENT_ENTRY_UNIQUE_ID
-        )
+        parent = _find_parent_entry(self.hass)
         if parent is not None:
-            if any(
-                subentry.unique_id == agent_id
-                for subentry in parent.subentries.values()
-            ):
+            if _has_observer(parent, agent_id):
                 return self.async_abort(reason="already_configured")
             self._discovery_parent_entry_id = parent.entry_id
         self._discovery = {
@@ -179,7 +193,10 @@ class OpenWrtPresenceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         """Confirm a discovered observer and collect its token."""
         if user_input is not None:
             candidate = {**self._discovery, **user_input}
-            if self._discovery_parent_entry_id is not None:
+            # Resolve again here: a parent can be created after mDNS discovery
+            # opened this flow but before the user confirms the new observer.
+            parent = _find_parent_entry(self.hass)
+            if parent is not None:
                 try:
                     data, agent_id = await _validate_input(self.hass, candidate)
                 except Exception as err:  # noqa: BLE001
@@ -194,13 +211,8 @@ class OpenWrtPresenceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         ),
                         errors={"base": _error_key(err)},
                     )
-                parent = self.hass.config_entries.async_get_known_entry(
-                    self._discovery_parent_entry_id
-                )
-                if any(
-                    subentry.unique_id == agent_id
-                    for subentry in parent.subentries.values()
-                ):
+                # Validation's /v1/info Agent ID is authoritative, not mDNS text.
+                if _has_observer(parent, agent_id):
                     return self.async_abort(reason="already_configured")
                 self.hass.config_entries.async_add_subentry(
                     parent,
