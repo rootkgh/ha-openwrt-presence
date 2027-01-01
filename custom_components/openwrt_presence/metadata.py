@@ -39,8 +39,10 @@ def select_client_metadata(
             value = values.get(field)
             timestamp = observed.get(field)
             current = selected[field]
-            if value and timestamp is not None and (
-                current is None or timestamp > current[2]
+            if (
+                value
+                and timestamp is not None
+                and (current is None or timestamp > current[2])
             ):
                 selected[field] = (value, observer_id, timestamp)
 
