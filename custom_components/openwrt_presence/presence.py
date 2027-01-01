@@ -30,6 +30,7 @@ class PresenceCoordinator:
         self._global_platforms: dict[str, AddGlobalClient] = {}
         self._global_platform_enabled: dict[str, bool] = {}
         self._global_owner: str | None = None
+        self._global_enabled = False
 
     @property
     def observers(self) -> dict[str, ObserverStore]:
@@ -56,6 +57,11 @@ class PresenceCoordinator:
     def remember_client_ids(self, client_ids: set[str]) -> None:
         """Restore known MAC identities from the Home Assistant entity registry."""
         self._known_client_ids.update(client_ids)
+
+    @property
+    def global_enabled(self) -> bool:
+        """Return whether any observer has opted into new Global trackers."""
+        return self._global_enabled
 
     @property
     def available(self) -> bool:
@@ -95,6 +101,7 @@ class PresenceCoordinator:
         """Elect one loaded config-entry platform to host global trackers."""
         self._global_platforms[platform_id] = add_client
         self._global_platform_enabled[platform_id] = enabled
+        self._global_enabled = self._global_enabled or enabled
         if self._global_owner is None and enabled:
             self._global_owner = platform_id
             for client_id in sorted(self.known_client_ids):
