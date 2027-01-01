@@ -44,6 +44,7 @@ async def async_setup_entry(
 
     coordinator = hass.data.get(DOMAIN, {}).get("presence_coordinator")
     if isinstance(coordinator, PresenceCoordinator):
+        coordinator.remember_client_ids(_registered_global_client_ids(hass))
         global_known: set[str] = set()
 
         @callback
@@ -51,7 +52,13 @@ async def async_setup_entry(
             if client_id in global_known:
                 return
             global_known.add(client_id)
-            async_add_entities([OpenWrtGlobalClientTracker(coordinator, client_id)])
+            async_add_entities([OpenWrtGlobalClientTracker(
+                coordinator,
+                client_id,
+                enabled_default=bool(
+                    entry.options.get(CONF_ENABLE_NEW_TRACKERS, False)
+                ),
+            )])
 
         coordinator.register_global_platform(entry.entry_id, async_global_client_added)
 
@@ -70,6 +77,20 @@ def _registered_client_ids(
         and registry_entry.platform == "openwrt_presence"
         and registry_entry.config_entry_id == entry.entry_id
         and registry_entry.unique_id.startswith(unique_id_prefix)
+    }
+
+
+@callback
+def _registered_global_client_ids(hass: HomeAssistant) -> set[str]:
+    """Return global MAC identities retained in the entity registry."""
+    registry = er.async_get(hass)
+    prefix = "global_mac:"
+    return {
+        registry_entry.unique_id.removeprefix("global_")
+        for registry_entry in registry.entities.values()
+        if registry_entry.domain == "device_tracker"
+        and registry_entry.platform == "openwrt_presence"
+        and registry_entry.unique_id.startswith(prefix)
     }
 
 
@@ -220,13 +241,16 @@ class OpenWrtGlobalClientTracker(ScannerEntity):
     _attr_has_entity_name = True
     _attr_name = None
     _attr_should_poll = False
-    _attr_entity_registry_enabled_default = True
-
     def __init__(
-        self, coordinator: PresenceCoordinator, client_id: str
+        self,
+        coordinator: PresenceCoordinator,
+        client_id: str,
+        *,
+        enabled_default: bool,
     ) -> None:
         self._coordinator = coordinator
         self._client_id = client_id
+        self._attr_entity_registry_enabled_default = enabled_default
         self._mac = client_id.removeprefix("mac:").upper()
         self._attr_mac_address = self._mac
 
