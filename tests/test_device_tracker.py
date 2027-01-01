@@ -122,9 +122,7 @@ async def test_two_aps_create_one_client_device_and_three_trackers(hass) -> None
 
     trackers = hass.states.async_all("device_tracker")
     assert len(trackers) == 3
-    states_by_name = {
-        item.attributes["friendly_name"]: item.state for item in trackers
-    }
+    states_by_name = {item.attributes["friendly_name"]: item.state for item in trackers}
     assert states_by_name["Galaxy-S24 W1700K Presence"] != STATE_HOME
     assert states_by_name["Galaxy-S24 BE5000 Presence"] == STATE_HOME
     assert states_by_name["Galaxy-S24 Global Presence"] == STATE_HOME
