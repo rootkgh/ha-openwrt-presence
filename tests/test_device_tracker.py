@@ -230,9 +230,7 @@ async def test_global_tracker_is_unique_and_transfers_with_owner(hass) -> None:
     with (
         patch(
             "custom_components.openwrt_presence.ObserverClient.async_get_info",
-            AsyncMock(
-                side_effect=[parse_info(info()), parse_info(second_info)]
-            ),
+            AsyncMock(side_effect=[parse_info(info()), parse_info(second_info)]),
         ),
         patch(
             "custom_components.openwrt_presence.ConnectionManager.async_start",
