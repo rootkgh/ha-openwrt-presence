@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING
 
+Candidate = tuple[str, str, datetime]
+
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
@@ -36,8 +38,8 @@ def select_client_metadata(
     falls back to the newest value from another observer when locally absent.
     Global trackers always select the newest valid value across all observers.
     """
-    hostname_candidates = []
-    ip_candidates = []
+    hostname_candidates: list[Candidate] = []
+    ip_candidates: list[Candidate] = []
     for source, store in stores.items():
         client = store.clients.get(client_id)
         if client is None:
@@ -51,7 +53,7 @@ def select_client_metadata(
             if observed is not None:
                 ip_candidates.append((source, client.ip_address, observed))
 
-    def choose(candidates):
+    def choose(candidates: list[Candidate]) -> Candidate | None:
         if preferred_source is not None:
             local = [item for item in candidates if item[0] == preferred_source]
             if local:
