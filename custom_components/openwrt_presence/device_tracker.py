@@ -115,11 +115,18 @@ class OpenWrtClientTracker(BaseScannerEntity):
         candidates = [
             (observed_at, observer_id, value)
             for observer_id, observer in self._entry.runtime_data.observers.items()
-            if (value := observer.store.metadata_values.get(self._client_id, {}).get(field))
-            and (observed_at := observer.store.metadata_observed_at.get(self._client_id, {}).get(field))
+            if (
+                value := observer.store.metadata_values.get(self._client_id, {}).get(
+                    field
+                )
+            )
+            and (
+                observed_at := observer.store.metadata_observed_at.get(
+                    self._client_id, {}
+                ).get(field)
+            )
         ]
         return max(candidates)[2] if candidates else None
-
     def _hostname(self) -> str | None:
         """Select the newest non-empty hostname reported by any observer."""
         return self._latest_metadata("hostname")
