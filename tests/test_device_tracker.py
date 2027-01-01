@@ -326,12 +326,8 @@ async def test_source_tracker_uses_other_observer_metadata_when_local_is_empty(
         SUBENTRY_A: ObserverStore(),
         SUBENTRY_B: ObserverStore(),
     }
-    stores[SUBENTRY_A].apply_snapshot(
-        parse_snapshot(ap_one_snapshot), available=True
-    )
-    stores[SUBENTRY_B].apply_snapshot(
-        parse_snapshot(ap_two_snapshot), available=True
-    )
+    stores[SUBENTRY_A].apply_snapshot(parse_snapshot(ap_one_snapshot), available=True)
+    stores[SUBENTRY_B].apply_snapshot(parse_snapshot(ap_two_snapshot), available=True)
     entry.runtime_data = OpenWrtPresenceRuntimeData(
         observers={
             subentry_id: ObserverRuntimeData(
