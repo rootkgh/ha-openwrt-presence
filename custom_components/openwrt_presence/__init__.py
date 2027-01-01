@@ -24,6 +24,7 @@ from .const import (
     PLATFORMS,
 )
 from .manager import ConnectionManager
+from .presence import PresenceCoordinator
 from .models import ProtocolError, UnsupportedObserverError
 from .runtime import OpenWrtPresenceRuntimeData
 from .store import ObserverStore
@@ -72,6 +73,10 @@ async def async_setup_entry(
         raise ConfigEntryAuthFailed from err
     except (ObserverError, ProtocolError, UnsupportedObserverError) as err:
         raise ConfigEntryNotReady from err
+    domain_data = hass.data.setdefault(DOMAIN, {})
+    coordinator = domain_data.setdefault("presence_coordinator", PresenceCoordinator())
+    coordinator.register(info.agent_id, store)
+
     entry.runtime_data = OpenWrtPresenceRuntimeData(
         client=client,
         manager=manager,
@@ -102,4 +107,8 @@ async def async_unload_entry(
     """Unload one observer and all of its tasks."""
     await entry.runtime_data.manager.async_stop()
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unloaded:
+        coordinator = hass.data.get(DOMAIN, {}).get("presence_coordinator")
+        if isinstance(coordinator, PresenceCoordinator):
+            coordinator.unregister(entry.runtime_data.info.agent_id)
     return unloaded
