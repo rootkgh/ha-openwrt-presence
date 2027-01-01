@@ -90,8 +90,7 @@ class PresenceCoordinator:
             return
         for unsubscribe in observer.unsubscribers:
             unsubscribe()
-        for client_id in observer.store.clients:
-            self._notify(client_id)
+        self._notify_all()
 
     def register_global_platform(
         self, platform_id: str, add_client: AddGlobalClient
@@ -171,5 +170,5 @@ class PresenceCoordinator:
                 callback(client_id)
 
     def _notify_all(self) -> None:
-        for client_id in self.client_ids:
+        for client_id in self.known_client_ids:
             self._notify(client_id)
