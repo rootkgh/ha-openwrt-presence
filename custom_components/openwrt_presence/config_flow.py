@@ -171,9 +171,8 @@ class OpenWrtPresenceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         ):
             return self.async_abort(reason="invalid_discovery")
         parent = _find_parent_entry(self.hass)
-        if parent is not None:
-            if _has_observer(parent, agent_id):
-                return self.async_abort(reason="already_configured")
+        if parent is not None and _has_observer(parent, agent_id):
+            return self.async_abort(reason="already_configured")
         self._discovery = {
             CONF_HOST: str(discovery_info.ip_address),
             CONF_PORT: discovery_info.port or DEFAULT_PORT,
