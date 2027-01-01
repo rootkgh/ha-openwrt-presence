@@ -152,8 +152,8 @@ def test_unregister_notifies_known_clients_after_source_disappears() -> None:
     assert changed == [CLIENT_ID]
 
 
-def test_global_platform_waits_for_an_opted_in_entry() -> None:
-    """A disabled observer must not prevent another AP opting into Global."""
+def test_global_platform_is_registered_without_opt_in() -> None:
+    """Global entities are registered even when new trackers default disabled."""
     coordinator = PresenceCoordinator()
     coordinator.register("ap1", make_store())
     coordinator.register("ap2", make_store("present"))
@@ -163,12 +163,13 @@ def test_global_platform_waits_for_an_opted_in_entry() -> None:
     coordinator.register_global_platform(
         "entry-disabled", disabled.append, enabled=False
     )
-    assert disabled == []
+    assert disabled == [CLIENT_ID]
 
     coordinator.register_global_platform("entry-enabled", enabled.append, enabled=True)
 
-    assert disabled == []
-    assert enabled == [CLIENT_ID]
+    assert disabled == [CLIENT_ID]
+    assert enabled == []
+    assert coordinator.global_enabled is True
 
 
 def test_global_opt_in_resets_after_all_platforms_unload() -> None:
