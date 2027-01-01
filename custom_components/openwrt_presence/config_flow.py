@@ -176,6 +176,10 @@ class OpenWrtPresenceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             step_id="confirm",
             data_schema=vol.Schema(
                 {
+                    vol.Required(
+                        CONF_OBSERVER_NAME,
+                        default=self._discovery[CONF_OBSERVER_NAME],
+                    ): TextSelector(),
                     vol.Required(CONF_TOKEN): TextSelector(
                         TextSelectorConfig(type=TextSelectorType.PASSWORD)
                     )
