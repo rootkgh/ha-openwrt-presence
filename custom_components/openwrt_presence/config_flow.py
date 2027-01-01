@@ -31,6 +31,7 @@ from .api import (
 )
 from .const import (
     CONF_AGENT_ID,
+    CONF_OBSERVER_NAME,
     CONF_TOKEN,
     CONF_USE_SSL,
     CONF_VERIFY_SSL,
@@ -47,6 +48,10 @@ CONF_ENABLE_NEW_TRACKERS = "enable_new_trackers"
 def _schema(defaults: dict[str, Any]) -> vol.Schema:
     return vol.Schema(
         {
+            vol.Required(
+                CONF_OBSERVER_NAME,
+                default=defaults.get(CONF_OBSERVER_NAME, ""),
+            ): TextSelector(),
             vol.Required(
                 CONF_HOST, default=defaults.get(CONF_HOST, "")
             ): TextSelector(),
@@ -73,6 +78,10 @@ def _schema(defaults: dict[str, Any]) -> vol.Schema:
 async def _validate_input(
     hass: Any, data: dict[str, Any]
 ) -> tuple[dict[str, Any], str]:
+    observer_name = data.get(CONF_OBSERVER_NAME)
+    if not isinstance(observer_name, str) or not 1 <= len(observer_name.strip()) <= 128:
+        raise ValueError("invalid observer name")
+    observer_name = observer_name.strip()
     host = validate_host(data[CONF_HOST])
     token = data[CONF_TOKEN]
     if not isinstance(token, str) or not 1 <= len(token) <= 4096:
@@ -81,6 +90,7 @@ async def _validate_input(
     use_ssl = bool(data[CONF_USE_SSL])
     verify_ssl = bool(data[CONF_VERIFY_SSL])
     normalized: dict[str, Any] = {
+        CONF_OBSERVER_NAME: observer_name,
         CONF_HOST: host,
         CONF_PORT: port,
         CONF_TOKEN: token,
@@ -145,6 +155,7 @@ class OpenWrtPresenceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         await self.async_set_unique_id(agent_id)
         self._abort_if_unique_id_configured()
         self._discovery = {
+            CONF_OBSERVER_NAME: discovery_info.name,
             CONF_HOST: str(discovery_info.ip_address),
             CONF_PORT: discovery_info.port or DEFAULT_PORT,
             CONF_USE_SSL: discovery_info.properties.get("tls") == "true",
@@ -183,7 +194,7 @@ class OpenWrtPresenceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 await self.async_set_unique_id(agent_id)
                 self._abort_if_unique_id_configured()
                 return self.async_create_entry(
-                    title=f"OpenWrt observer {agent_id[:8]}", data=data
+                    title=data[CONF_OBSERVER_NAME], data=data
                 )
         defaults = user_input or self._discovery
         return self.async_show_form(
@@ -234,6 +245,10 @@ class OpenWrtPresenceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         if user_input is not None:
             candidate = dict(user_input)
+            candidate.setdefault(
+                CONF_OBSERVER_NAME,
+                entry.data.get(CONF_OBSERVER_NAME, entry.title),
+            )
             if not candidate[CONF_TOKEN]:
                 candidate[CONF_TOKEN] = entry.data[CONF_TOKEN]
             try:
@@ -243,10 +258,15 @@ class OpenWrtPresenceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             else:
                 await self.async_set_unique_id(agent_id)
                 self._abort_if_unique_id_mismatch()
-                return self.async_update_and_abort(entry, data=data)
+                self.hass.config_entries.async_update_entry(
+                    entry, data=data, title=data[CONF_OBSERVER_NAME]
+                )
+                return self.async_abort(reason="reconfigure_successful")
+        defaults = dict(entry.data)
+        defaults.setdefault(CONF_OBSERVER_NAME, entry.title)
         return self.async_show_form(
             step_id="reconfigure",
-            data_schema=_schema(user_input or dict(entry.data)),
+            data_schema=_schema(user_input or defaults),
             errors=errors,
         )
 
