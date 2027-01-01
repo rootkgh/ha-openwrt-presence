@@ -100,7 +100,12 @@ async def test_reconfigure_updates_endpoint_and_preserves_identity(hass) -> None
         domain=DOMAIN, unique_id=AGENT_ID, data=DATA, title="Observer"
     )
     entry.add_to_hass(hass)
-    updated = {**DATA, CONF_HOST: "new-router.local", CONF_PORT: 8788}
+    updated = {
+        **DATA,
+        CONF_OBSERVER_NAME: "W1700K-Renamed",
+        CONF_HOST: "new-router.local",
+        CONF_PORT: 8788,
+    }
     submitted = {key: value for key, value in updated.items() if key != CONF_AGENT_ID}
     with patch(
         "custom_components.openwrt_presence.config_flow._validate_input",
@@ -120,7 +125,7 @@ async def test_reconfigure_updates_endpoint_and_preserves_identity(hass) -> None
     assert result["type"] is FlowResultType.ABORT
     assert entry.data[CONF_HOST] == "new-router.local"
     assert entry.data[CONF_PORT] == 8788
-    assert entry.title == "W1700K"
+    assert entry.title == "W1700K-Renamed"
     assert entry.unique_id == AGENT_ID
 
 
