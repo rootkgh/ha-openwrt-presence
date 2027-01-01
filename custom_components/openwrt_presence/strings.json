@@ -16,8 +16,9 @@
       },
       "confirm": {
         "title": "Add {name}",
-        "description": "Enter the bearer token for the discovered observer.",
+        "description": "Choose an AP name and enter the bearer token for the discovered observer.",
         "data": {
+          "observer_name": "AP name",
           "token": "Bearer token"
         }
       },
