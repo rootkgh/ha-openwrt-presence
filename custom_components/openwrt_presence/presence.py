@@ -120,9 +120,7 @@ class PresenceCoordinator:
             for candidate, is_enabled in self._global_platform_enabled.items()
             if is_enabled
         ]
-        self._global_owner = next(
-            iter(enabled_owners or self._global_platforms), None
-        )
+        self._global_owner = next(iter(enabled_owners or self._global_platforms), None)
         callback = (
             self._global_platforms.get(self._global_owner)
             if self._global_owner is not None
