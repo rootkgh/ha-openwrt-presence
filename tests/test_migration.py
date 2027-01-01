@@ -591,7 +591,21 @@ def test_secure_backup_payload_captures_sensitive_config_and_registry_context():
     )
 
     payload = build_secure_migration_backup_payload(
-        [entry], [device], [entity, foreign], [area], [label], "backup-test-001"
+        [entry],
+        [device],
+        [entity, foreign],
+        [area],
+        [
+            label,
+            SimpleNamespace(
+                label_id="mobile",
+                name="Mobile",
+                description=None,
+                icon=None,
+                color=None,
+            ),
+        ],
+        "backup-test-001",
     )
 
     assert payload["sensitive"] is True
