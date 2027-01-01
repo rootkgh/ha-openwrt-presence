@@ -169,6 +169,7 @@ class PresenceCoordinator:
         self, store: ObserverStore, client_id: str
     ) -> Callable[[], None]:
         """Subscribe to one client's state without an untyped closure."""
+
         def client_changed() -> None:
             self._notify(client_id)
 
