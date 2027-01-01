@@ -76,3 +76,20 @@ newest non-empty value from another observer.
 Observation times are recorded when Home Assistant receives a validated
 snapshot or client event. They are not DHCP lease-renewal timestamps; protocol
 v1 does not expose a DHCP lease renewal time.
+
+
+## Global device tracker
+
+When multiple observer config entries are loaded, the integration creates one
+global device tracker per MAC address in addition to the observer-specific
+trackers. The global tracker reports `present` if any healthy observer sees
+the client as connected. It reports `absent` only when every configured
+observer is available and none reports the client as present; otherwise its
+state is `unknown`. The entity is available while at least one observer is
+healthy.
+
+Global tracker unique IDs are independent of the config entry currently
+hosting the entity. A single loaded observer platform is elected to create
+global entities; when that platform unloads, ownership is handed to another
+loaded observer platform. Existing observer-specific tracker unique IDs are
+unchanged.
