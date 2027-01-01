@@ -75,9 +75,7 @@ class PresenceCoordinator:
             )
         )
         for client_id in store.clients:
-            observer.unsubscribers.append(
-                self._subscribe_client(store, client_id)
-            )
+            observer.unsubscribers.append(self._subscribe_client(store, client_id))
         self._observers[observer_id] = observer
         self._known_client_ids.update(store.clients)
         self._notify_all()
