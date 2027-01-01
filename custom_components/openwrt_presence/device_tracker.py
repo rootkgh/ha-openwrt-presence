@@ -10,6 +10,9 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import OpenWrtPresenceConfigEntry
 from .config_flow import CONF_ENABLE_NEW_TRACKERS
+from .const import DOMAIN
+from .metadata import select_client_metadata
+from .presence import PresenceCoordinator
 from .store import ObserverStore
 
 PARALLEL_UPDATES = 0
@@ -114,9 +117,42 @@ class OpenWrtClientTracker(ScannerEntity):
         and expect integrations to attach trackers to a device, so the entity
         carries no name of its own and takes the device name.
         """
+        metadata = self._metadata()
         return DeviceInfo(
             connections={(CONNECTION_NETWORK_MAC, self._mac)},
-            name=f"Client {self._mac}",
+            name=metadata.hostname or f"Client {self._mac}",
+        )
+
+    @property
+    def extra_state_attributes(self) -> dict[str, str | None]:
+        """Expose selected identity metadata and its provenance."""
+        metadata = self._metadata()
+        return {
+            "hostname": metadata.hostname,
+            "ip_address": metadata.ip_address,
+            "hostname_source": metadata.hostname_source,
+            "ip_address_source": metadata.ip_address_source,
+            "hostname_observed_at": (
+                metadata.hostname_observed_at.isoformat()
+                if metadata.hostname_observed_at
+                else None
+            ),
+            "ip_address_observed_at": (
+                metadata.ip_address_observed_at.isoformat()
+                if metadata.ip_address_observed_at
+                else None
+            ),
+        }
+
+    def _metadata(self):
+        """Select local metadata first, falling back to other observers."""
+        coordinator = self.hass.data.get(DOMAIN, {}).get("presence_coordinator")
+        if not isinstance(coordinator, PresenceCoordinator):
+            return select_client_metadata(PresenceCoordinator(), self._client_id)
+        return select_client_metadata(
+            coordinator,
+            self._client_id,
+            preferred_observer=self._entry.runtime_data.info.agent_id,
         )
 
     @property
@@ -151,6 +187,11 @@ class OpenWrtClientTracker(ScannerEntity):
             self._store.subscribe_client(self._client_id, self._async_write)
         )
         self.async_on_remove(self._store.subscribe_availability(self._async_write))
+        coordinator = self.hass.data.get(DOMAIN, {}).get("presence_coordinator")
+        if isinstance(coordinator, PresenceCoordinator):
+            self.async_on_remove(
+                coordinator.subscribe(lambda _client_id: self._async_write())
+            )
 
     @callback
     def _async_write(self) -> None:
