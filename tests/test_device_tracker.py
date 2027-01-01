@@ -296,13 +296,13 @@ async def test_zeroconf_service_name_is_shortened_in_tracker(hass) -> None:
     assert entity_id is not None
     state = hass.states.get(entity_id)
     assert state is not None
-    assert state.attributes["friendly_name"] == (
-        "02:00:00:00:00:01 AP 8a557fd2"
-    )
+    assert state.attributes["friendly_name"] == ("02:00:00:00:00:01 AP 8a557fd2")
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
-async def test_newest_nonempty_hostname_from_any_observer_updates_all_names(hass) -> None:
+async def test_newest_nonempty_hostname_from_any_observer_updates_all_names(
+    hass,
+) -> None:
     """The newest non-empty hostname from any AP names the shared client."""
     entry = _parent_entry(hass)
 
