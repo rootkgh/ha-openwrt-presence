@@ -146,7 +146,8 @@ class LegacyOpenWrtClientTracker(ScannerEntity):
     def device_info(self) -> DeviceInfo:
         """Return the stable MAC-based client device with its best-known name."""
         metadata = select_client_metadata(
-            {self._entry.unique_id or self._entry.entry_id: self._store}, self._client_id
+            {self._entry.unique_id or self._entry.entry_id: self._store},
+            self._client_id,
         )
         return DeviceInfo(
             identifiers={(DOMAIN, f"client_{self._mac.lower()}")},
