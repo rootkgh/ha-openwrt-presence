@@ -108,16 +108,21 @@ class OpenWrtClientTracker(BaseScannerEntity):
             self._unique_id = f"{observer.info.agent_id}_mac:{self._mac.lower()}"
             self._store = observer.store
         self._attr_name = self._entity_name()
+        self._attr_ip_address = self._latest_metadata("ip_address")
 
-    def _hostname(self) -> str | None:
-        """Select the newest non-empty hostname reported by any observer."""
+    def _latest_metadata(self, field: str) -> str | None:
+        """Select the newest non-empty value reported by any observer."""
         candidates = [
             (observed_at, observer_id, value)
             for observer_id, observer in self._entry.runtime_data.observers.items()
-            if (value := observer.store.metadata_values.get(self._client_id, {}).get("hostname"))
-            and (observed_at := observer.store.metadata_observed_at.get(self._client_id, {}).get("hostname"))
+            if (value := observer.store.metadata_values.get(self._client_id, {}).get(field))
+            and (observed_at := observer.store.metadata_observed_at.get(self._client_id, {}).get(field))
         ]
         return max(candidates)[2] if candidates else None
+
+    def _hostname(self) -> str | None:
+        """Select the newest non-empty hostname reported by any observer."""
+        return self._latest_metadata("hostname")
 
     def _device_name(self) -> str:
         """Use the DHCP hostname or fall back to the MAC address."""
@@ -186,6 +191,7 @@ class OpenWrtClientTracker(BaseScannerEntity):
     def _async_write(self) -> None:
         """Refresh the device name and state after metadata or presence changes."""
         self._attr_name = self._entity_name()
+        self._attr_ip_address = self._latest_metadata("ip_address")
         device_registry = dr.async_get(self.hass)
         device = device_registry.async_get_device(
             connections={(CONNECTION_NETWORK_MAC, self._mac)}
