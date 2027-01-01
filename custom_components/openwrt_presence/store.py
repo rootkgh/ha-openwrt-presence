@@ -29,7 +29,13 @@ class ObserverStore:
     _new_client_listeners: set[NewClientListener] = field(default_factory=set)
 
     @callback
-    def apply_snapshot(self, snapshot: Snapshot, *, available: bool) -> None:
+    def apply_snapshot(
+        self,
+        snapshot: Snapshot,
+        *,
+        available: bool,
+        observed_at: datetime | None = None,
+    ) -> None:
         """Atomically replace state and notify only changed clients."""
         previous = self.clients
         previous_metadata_times = {
@@ -37,7 +43,7 @@ class ObserverStore:
             for client_id, fields in self.metadata_observed_at.items()
         }
         current = {client.id: client for client in snapshot.clients}
-        observed_at = datetime.now(UTC)
+        observed_at = observed_at or datetime.now(UTC)
         for client_id, client in current.items():
             self._record_metadata(client_id, client, observed_at)
         for client_id in previous.keys() - current.keys():
@@ -65,12 +71,14 @@ class ObserverStore:
         self.set_available(available)
 
     @callback
-    def update_client(self, client: Client, sequence: int) -> None:
+    def update_client(
+        self, client: Client, sequence: int, *, observed_at: datetime | None = None
+    ) -> None:
         """Apply one validated event immediately."""
         is_new = client.id not in self.clients
         changed = self.clients.get(client.id) != client
         previous_metadata_times = dict(self.metadata_observed_at.get(client.id, {}))
-        self._record_metadata(client.id, client, datetime.now(UTC))
+        self._record_metadata(client.id, client, observed_at or datetime.now(UTC))
         self.clients[client.id] = client
         self.sequence = sequence
         if is_new:
