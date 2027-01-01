@@ -99,7 +99,10 @@ class PresenceCoordinator:
         """Elect one loaded config-entry platform to host global trackers."""
         self._global_platforms[platform_id] = add_client
         self._global_platform_enabled[platform_id] = enabled
-        if self._global_owner is None and enabled:
+        if enabled and (
+            self._global_owner is None
+            or not self._global_platform_enabled.get(self._global_owner, False)
+        ):
             self._global_owner = platform_id
             for client_id in sorted(self.known_client_ids):
                 add_client(client_id)
