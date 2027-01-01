@@ -2,9 +2,8 @@
 
 | Integration | Minimum Home Assistant | API protocol | Verified observer source |
 |---|---:|---:|---|
-| Next release (unreleased) | 2026.7.0 | v1 | Any conforming v1 implementation; the reference is [`openwrt-presence-agent`](https://github.com/theoabw/openwrt-presence-agent) |
-| 0.2.2 | 2026.7.0 | v1 | Any conforming v1 implementation; the reference is [`openwrt-presence-agent`](https://github.com/theoabw/openwrt-presence-agent) |
-| 0.1.0 | 2026.7.0 | v1 | Any conforming v1 implementation; the reference is [`openwrt-presence-agent`](https://github.com/theoabw/openwrt-presence-agent) |
+| Next release (unreleased) | 2026.7.0 | v1 | Any conforming v1 implementation; the reference is [`openwrt-presence-agent`](https://github.com/rootkgh/openwrt-presence) |
+| 0.1.6 | 2026.7.0 | v1 | Any conforming v1 implementation; the reference is [`openwrt-presence-agent`](https://github.com/rootkgh/openwrt-presence) |
 
 Compatibility is based on protocol behavior rather than repository name,
 implementation language, package name, branding, or matching release numbers.
