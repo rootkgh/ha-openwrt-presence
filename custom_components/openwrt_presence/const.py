@@ -11,6 +11,7 @@ CONF_TOKEN: Final = "token"
 CONF_USE_SSL: Final = "use_ssl"
 CONF_VERIFY_SSL: Final = "verify_ssl"
 CONF_AGENT_ID: Final = "agent_id"
+CONF_OBSERVER_NAME: Final = "observer_name"
 CONF_ZONE: Final = "zone"
 
 DEFAULT_PORT: Final = 8787
