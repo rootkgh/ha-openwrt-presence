@@ -753,6 +753,7 @@ def test_secure_backup_rejects_payload_without_config_entries(tmp_path):
     else:
         raise AssertionError("Backup without Config Entries must be rejected")
 
+
 def test_secure_backup_rejects_symlink_backup_directory(tmp_path):
     outside = tmp_path / "outside"
     outside.mkdir()
