@@ -94,3 +94,5 @@ hosting the entity. A single loaded observer platform is elected to create
 global entities; when that platform unloads, ownership is handed to another
 loaded observer platform. Existing observer-specific tracker unique IDs are
 unchanged.
+
+Global tracker entities follow the owning config entry's new-tracker opt-in setting.
