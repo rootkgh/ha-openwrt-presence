@@ -76,9 +76,7 @@ class PresenceCoordinator:
         )
         for client_id in store.clients:
             observer.unsubscribers.append(
-                store.subscribe_client(
-                    client_id, lambda client_id=client_id: self._notify(client_id)
-                )
+                self._subscribe_client(store, client_id)
             )
         self._observers[observer_id] = observer
         self._known_client_ids.update(store.clients)
@@ -164,10 +162,17 @@ class PresenceCoordinator:
         observer = self._observers.get(observer_id)
         if observer is not None:
             observer.unsubscribers.append(
-                observer.store.subscribe_client(
-                    client_id, lambda client_id=client_id: self._notify(client_id)
-                )
+                self._subscribe_client(observer.store, client_id)
             )
+
+    def _subscribe_client(
+        self, store: ObserverStore, client_id: str
+    ) -> Callable[[], None]:
+        """Subscribe to one client's state without an untyped closure."""
+        def client_changed() -> None:
+            self._notify(client_id)
+
+        return store.subscribe_client(client_id, client_changed)
 
     def _notify(self, client_id: str) -> None:
         self._known_client_ids.add(client_id)
