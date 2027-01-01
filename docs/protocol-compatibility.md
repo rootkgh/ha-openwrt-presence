@@ -84,9 +84,10 @@ When multiple observer config entries are loaded, the integration creates one
 global device tracker per MAC address in addition to the observer-specific
 trackers. The global tracker reports `present` if any healthy observer sees
 the client as connected. It reports `absent` only when every configured
-observer is available and none reports the client as present; otherwise its
-state is `unknown`. The entity is available while at least one observer is
-healthy.
+observer is available and none reports the client as present. It reports
+`unknown` when at least one observer is healthy but another observer is
+unavailable or reports an unknown state. The entity itself is unavailable
+when no observer is healthy.
 
 Global tracker unique IDs are independent of the config entry currently
 hosting the entity. A single loaded observer platform is elected to create
