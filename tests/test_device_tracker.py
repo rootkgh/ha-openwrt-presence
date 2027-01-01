@@ -254,7 +254,18 @@ async def test_global_tracker_is_unique_and_transfers_with_owner(hass) -> None:
     assert await hass.config_entries.async_unload(first.entry_id)
     await hass.async_block_till_done()
 
-    assert len(hass.states.async_all("device_tracker")) == 2
+    # Home Assistant retains the unloaded AP1 entity as a restored
+    # unavailable state; only the live AP2 tracker and Global tracker remain.
+    first_entity_id = registry.async_get_entity_id(
+        "device_tracker", DOMAIN, f"{AGENT_ID}_{CLIENT_ID}"
+    )
+    second_entity_id = registry.async_get_entity_id(
+        "device_tracker", DOMAIN, f"{second_agent_id}_{CLIENT_ID}"
+    )
+    assert first_entity_id is not None
+    assert second_entity_id is not None
+    assert hass.states.get(first_entity_id).state == STATE_UNAVAILABLE
+    assert hass.states.get(second_entity_id).state == STATE_NOT_HOME
     assert hass.states.get(global_entity_id).state == STATE_NOT_HOME
     global_registry_entry = registry.async_get(global_entity_id)
     assert global_registry_entry is not None
