@@ -111,7 +111,7 @@ class PresenceCoordinator:
         if observer is not None:
             observer.unsubscribers.append(
                 observer.store.subscribe_client(
-                    client_id, lambda: self._notify(client_id)
+                    client_id, lambda client_id=client_id: self._notify(client_id)
                 )
             )
         self._notify(client_id)
