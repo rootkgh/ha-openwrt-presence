@@ -55,8 +55,11 @@ class PresenceCoordinator:
         return set(self._known_client_ids)
 
     def remember_client_ids(self, client_ids: set[str]) -> None:
-        """Restore known MAC identities from the Home Assistant entity registry."""
+        """Restore registry identities and create Global entities for late discoveries."""
+        new_client_ids = client_ids - self._known_client_ids
         self._known_client_ids.update(client_ids)
+        for client_id in sorted(new_client_ids):
+            self._notify(client_id)
 
     @property
     def global_enabled(self) -> bool:
