@@ -120,3 +120,16 @@ def test_global_availability_requires_at_least_one_healthy_observer() -> None:
     assert coordinator.available is True
     second.set_available(False)
     assert coordinator.available is False
+
+
+def test_global_platform_restores_registry_only_client_ids() -> None:
+    """Previously registered global MACs survive coordinator restarts."""
+    coordinator = PresenceCoordinator()
+    coordinator.register("ap1", make_store())
+    old_id = "mac:02:00:00:00:00:03"
+    coordinator.remember_client_ids({old_id})
+    received: list[str] = []
+
+    coordinator.register_global_platform("entry-1", received.append)
+
+    assert received == [CLIENT_ID, old_id]
