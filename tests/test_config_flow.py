@@ -257,3 +257,62 @@ async def test_reconfigure_observer_can_change_ap_name(hass) -> None:
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "reconfigure_successful"
     assert entry.subentries["observer-one"].title == "W1700K"
+
+async def test_discovery_resolves_parent_created_after_discovery(hass) -> None:
+    """Discovery confirmation joins a parent created while the flow was open."""
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    second_id = "ffeeddccbbaa99887766554433221100"
+    second_data = {**DATA, CONF_AGENT_ID: second_id}
+    discovery = SimpleNamespace(
+        properties={"agent_id": second_id, "tls": "false"},
+        ip_address=ip_address("192.0.2.11"),
+        port=8787,
+        name="Observer two",
+    )
+
+    with (
+        patch(
+            "custom_components.openwrt_presence.config_flow._validate_input",
+            AsyncMock(return_value=(second_data, second_id)),
+        ),
+        patch.object(hass.config_entries, "async_schedule_reload"),
+    ):
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN,
+            context={"source": config_entries.SOURCE_ZEROCONF},
+            data=discovery,
+        )
+        assert result["type"] is FlowResultType.FORM
+        assert result["step_id"] == "confirm"
+
+        # Simulate the first/manual setup completing after discovery began.
+        entry = MockConfigEntry(
+            domain=DOMAIN,
+            unique_id=CONF_PARENT_ENTRY_UNIQUE_ID,
+            data={},
+        )
+        entry.add_to_hass(hass)
+        hass.config_entries.async_add_subentry(
+            entry,
+            ConfigSubentry(
+                data=MappingProxyType(DATA),
+                subentry_type=SUBENTRY_TYPE_OBSERVER,
+                title="Observer one",
+                unique_id=AGENT_ID,
+                subentry_id="observer-one",
+            ),
+        )
+
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_TOKEN: TOKEN}
+        )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "observer_added"
+    assert len(entry.subentries) == 2
+    assert {subentry.unique_id for subentry in entry.subentries.values()} == {
+        AGENT_ID,
+        second_id,
+    }
+
