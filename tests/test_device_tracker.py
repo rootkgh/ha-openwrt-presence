@@ -420,9 +420,7 @@ async def test_hostname_from_primary_observer_updates_all_ap_names(hass) -> None
     await hass.async_block_till_done()
     assert (
         dr.async_get(hass)
-        .async_get_device(
-            connections={(dr.CONNECTION_NETWORK_MAC, mac_name)}
-        )
+        .async_get_device(connections={(dr.CONNECTION_NETWORK_MAC, mac_name)})
         .name
         == mac_name
     )
