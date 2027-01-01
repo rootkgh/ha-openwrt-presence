@@ -79,9 +79,11 @@ async def _validate_input(
     hass: Any, data: dict[str, Any]
 ) -> tuple[dict[str, Any], str]:
     observer_name = data.get(CONF_OBSERVER_NAME)
-    if not isinstance(observer_name, str) or not 1 <= len(observer_name.strip()) <= 128:
+    if not isinstance(observer_name, str):
         raise ValueError("invalid observer name")
     observer_name = observer_name.strip()
+    if not 1 <= len(observer_name) <= 128:
+        raise ValueError("invalid observer name")
     host = validate_host(data[CONF_HOST])
     token = data[CONF_TOKEN]
     if not isinstance(token, str) or not 1 <= len(token) <= 4096:
