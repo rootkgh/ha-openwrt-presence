@@ -149,3 +149,24 @@ def test_unregister_notifies_known_clients_after_source_disappears() -> None:
 
     assert coordinator.state(CLIENT_ID) == "absent"
     assert changed == [CLIENT_ID]
+
+
+def test_global_platform_waits_for_an_opted_in_entry() -> None:
+    """A disabled observer must not prevent another AP opting into Global."""
+    coordinator = PresenceCoordinator()
+    coordinator.register("ap1", make_store())
+    coordinator.register("ap2", make_store("present"))
+    disabled: list[str] = []
+    enabled: list[str] = []
+
+    coordinator.register_global_platform(
+        "entry-disabled", disabled.append, enabled=False
+    )
+    assert disabled == []
+
+    coordinator.register_global_platform(
+        "entry-enabled", enabled.append, enabled=True
+    )
+
+    assert disabled == []
+    assert enabled == [CLIENT_ID]
