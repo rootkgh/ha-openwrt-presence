@@ -83,7 +83,7 @@ def test_global_platform_owner_receives_existing_and_new_clients() -> None:
     coordinator.register("ap1", store)
     received: list[str] = []
 
-    coordinator.register_global_platform("entry-1", received.append)
+    coordinator.register_global_platform("entry-1", received.append, enabled=True)
     assert received == [CLIENT_ID]
 
     second_id = "mac:02:00:00:00:00:02"
@@ -97,8 +97,8 @@ def test_global_platform_ownership_transfers_on_unload() -> None:
     coordinator.register("ap1", make_store())
     first: list[str] = []
     second: list[str] = []
-    coordinator.register_global_platform("entry-1", first.append)
-    coordinator.register_global_platform("entry-2", second.append)
+    coordinator.register_global_platform("entry-1", first.append, enabled=True)
+    coordinator.register_global_platform("entry-2", second.append, enabled=True)
 
     coordinator.unregister_global_platform("entry-1")
 
@@ -129,7 +129,7 @@ def test_global_platform_restores_registry_only_client_ids() -> None:
     coordinator.remember_client_ids({old_id})
     received: list[str] = []
 
-    coordinator.register_global_platform("entry-1", received.append)
+    coordinator.register_global_platform("entry-1", received.append, enabled=True)
 
     assert received == [CLIENT_ID, old_id]
 
