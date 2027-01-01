@@ -45,6 +45,7 @@ async def async_setup_entry(
     coordinator = hass.data.get(DOMAIN, {}).get("presence_coordinator")
     if isinstance(coordinator, PresenceCoordinator):
         coordinator.remember_client_ids(_registered_global_client_ids(hass))
+        coordinator.remember_client_ids(_registered_client_ids(hass, entry))
         global_known: set[str] = set()
 
         @callback
