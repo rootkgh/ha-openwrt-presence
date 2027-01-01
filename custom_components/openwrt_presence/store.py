@@ -32,6 +32,8 @@ class ObserverStore:
     def apply_snapshot(self, snapshot: Snapshot, *, available: bool) -> None:
         """Atomically replace state and notify only changed clients."""
         previous = self.clients
+        previous_hostname_times = self.hostname_observed_at
+        previous_ip_address_times = self.ip_address_observed_at
         current: dict[str, Client] = {}
         hostname_times: dict[str, datetime] = {}
         ip_address_times: dict[str, datetime] = {}
@@ -64,6 +66,10 @@ class ObserverStore:
             client_id
             for client_id in current.keys() | previous.keys()
             if current.get(client_id) != previous.get(client_id)
+            or hostname_times.get(client_id)
+            != previous_hostname_times.get(client_id)
+            or ip_address_times.get(client_id)
+            != previous_ip_address_times.get(client_id)
         }
         for client_id in changed_ids:
             self._notify_client(client_id)
