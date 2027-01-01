@@ -156,6 +156,16 @@ client. One additional Global tracker represents the combined Wi-Fi presence
 for that MAC across all configured APs. Global entity ownership transfers
 between loaded observer entries if its current owner unloads.
 
+Entity names are explicit and stable in meaning:
+
+- AP-specific: `<AP name> · <hostname>`
+- Global: `Global · <hostname>`
+- If no hostname is known, the MAC address replaces the hostname.
+
+All AP-specific and Global trackers for one MAC share the same Home Assistant
+device. Observer-specific and Global unique IDs remain MAC-based and do not
+change when an AP name or hostname changes.
+
 Home Assistant 2026.7 supports associating a connection tracker with a zone in
 the entity's settings. The default associated zone is Home.
 
