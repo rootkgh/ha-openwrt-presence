@@ -44,8 +44,8 @@ cloud service, companion phone app, or additional BLE hardware.
   discovered BSS.
 - **Failure-safe:** lost transport or stream integrity becomes `unavailable`,
   never a fabricated departure.
-- **Multi-AP aggregation:** AP-specific trackers remain available, while an
-  optional Global tracker combines presence across configured observers.
+- **Multi-AP aggregation:** AP-specific trackers remain available, while one
+  Global tracker combines presence across configured observers.
 - **Metadata-aware:** non-empty hostname and IP metadata are merged per field,
   with the source and observation time exposed for troubleshooting.
 - **Recorder-conscious:** new trackers are disabled until explicitly enabled.
@@ -82,9 +82,9 @@ The router-side
 [`openwrt-presence-agent`](https://github.com/rootkgh/openwrt-presence)
 normalizes client state behind a bounded, read-only API. Each configured AP
 remains an independent observer. This integration preserves AP-specific
-trackers and can additionally expose one Global tracker per MAC, aggregating
-presence across all configured observers without treating DHCP metadata alone
-as evidence of Wi-Fi presence.
+trackers and exposes one Global tracker per MAC, aggregating presence across
+all configured observers without treating DHCP metadata alone as evidence of
+Wi-Fi presence.
 
 ## What can you build with it?
 
@@ -109,7 +109,7 @@ commit; see the [compatibility table](docs/protocol-compatibility.md).
   integration-side debounce;
 - recovers stream integrity from a new authoritative snapshot;
 - creates stable, source-specific client trackers that are disabled by default;
-- optionally creates one MAC-based Global tracker across all configured APs;
+- creates one MAC-based Global tracker across all configured APs;
 - merges non-empty hostname and IP metadata independently across observers,
   retaining source and observation timestamps; and
 - supports reauthentication, reconfiguration, options, and clean unload.
@@ -139,7 +139,7 @@ issues:
 ssh root@ROUTER 'cat /etc/openwrt-presence-agent/token'
 ```
 
-Enter the observer host, port, bearer token, and TLS choices in the setup form.
+Enter an AP display name, observer host, port, bearer token, and TLS choices in the setup form. The AP display name prefixes that observer's entity names.
 Do not put a scheme, path, or credentials in the host field.
 
 ## Enable the devices you want to track
@@ -152,10 +152,9 @@ entity-registry entry, but new trackers are disabled by default:
 3. Select the client trackers you want and enable them.
 
 Home Assistant retains separate AP-specific trackers for each observer and
-client. When Global tracking is enabled in at least one observer's options,
-one additional Global tracker represents the combined Wi-Fi presence for that
-MAC across all configured APs. Global entity ownership transfers between
-loaded observer entries if its current owner unloads.
+client. One additional Global tracker represents the combined Wi-Fi presence
+for that MAC across all configured APs. Global entity ownership transfers
+between loaded observer entries if its current owner unloads.
 
 Home Assistant 2026.7 supports associating a connection tracker with a zone in
 the entity's settings. The default associated zone is Home.
@@ -211,7 +210,7 @@ State is intentionally literal and immediate:
 
 There is no departure delay, polling interval, or integration debounce. A
 valid presence-changing WebSocket event updates the affected AP-specific
-tracker directly. The optional Global tracker is present if any available AP
+tracker directly. The Global tracker is present if any available AP
 reports the client present; it is absent only when all available observers
 report no presence, and becomes unknown when no AP reports presence and at
 least one observer cannot provide authoritative state. Use a Home Assistant
