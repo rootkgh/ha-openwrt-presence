@@ -172,6 +172,7 @@ def verify_secure_migration_backup(
         "restore_applied": False,
     }
 
+
 def build_secure_migration_backup_payload(
     entries: list[Any],
     devices: list[Any],
