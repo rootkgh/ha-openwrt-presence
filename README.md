@@ -78,9 +78,11 @@ flowchart LR
 
 The router-side
 [`openwrt-presence-agent`](https://github.com/rootkgh/openwrt-presence)
-normalizes client state behind a bounded, read-only API. This integration maps
-that state literally and adds no departure delay, polling coordinator, or
-cross-observer presence policy.
+normalizes client state behind a bounded, read-only API. Each configured AP
+remains an independent observer. This integration preserves AP-specific
+trackers and can additionally expose one Global tracker per MAC, aggregating
+presence across all configured observers without treating DHCP metadata alone
+as evidence of Wi-Fi presence.
 
 ## What can you build with it?
 
