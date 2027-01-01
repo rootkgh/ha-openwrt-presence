@@ -78,6 +78,7 @@ def test_reject_credential_or_url_host_input(host: str) -> None:
     with pytest.raises(ValueError):
         validate_host(host)
 
+
 def test_parse_optional_hostname_and_ip_metadata() -> None:
     """Accept optional identity metadata from compatible agents."""
     raw = client()
