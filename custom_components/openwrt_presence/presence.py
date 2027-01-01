@@ -160,6 +160,7 @@ class PresenceCoordinator:
                     client_id, lambda client_id=client_id: self._notify(client_id)
                 )
             )
+
     def _notify(self, client_id: str) -> None:
         self._known_client_ids.add(client_id)
         for listener in tuple(self._listeners):
