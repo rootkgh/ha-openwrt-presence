@@ -126,7 +126,7 @@ def _legacy_registered_client_ids(
 class LegacyOpenWrtClientTracker(ScannerEntity):
     """Compatibility entity retaining the legacy unique ID and entity name."""
 
-    _attr_has_entity_name = True
+    _attr_has_entity_name = False
     _attr_name = None
     _attr_should_poll = False
 
@@ -164,6 +164,14 @@ class LegacyOpenWrtClientTracker(ScannerEntity):
         if metadata.ip_address:
             attributes["ip_address"] = metadata.ip_address
         return attributes
+
+    @property
+    def name(self) -> str:
+        """Use the DHCP hostname when available, otherwise the MAC address."""
+        metadata = select_client_metadata(
+            {self._entry.unique_id: self._store}, self._client_id
+        )
+        return f"{metadata.hostname or self._mac} {self._entry.title} Presence"
 
     @property
     def unique_id(self) -> str:
@@ -222,7 +230,7 @@ def _registered_client_ids(
 class OpenWrtClientTracker(ScannerEntity):
     """One observer-specific or globally aggregated client tracker."""
 
-    _attr_has_entity_name = True
+    _attr_has_entity_name = False
     _attr_should_poll = False
 
     def __init__(
@@ -282,6 +290,22 @@ class OpenWrtClientTracker(ScannerEntity):
         if metadata.ip_address_observed_at:
             attributes["ip_address_observed_at"] = metadata.ip_address_observed_at.isoformat()
         return attributes
+
+    @property
+    def name(self) -> str:
+        """Use the newest hostname for stable, human-readable tracker names."""
+        metadata = select_client_metadata(
+            self._entry.runtime_data.stores,
+            self._client_id,
+            preferred_source=self._subentry_id,
+        )
+        prefix = metadata.hostname or self._mac
+        suffix = (
+            "Global Presence"
+            if self._observer_name is None
+            else f"{self._observer_name} Presence"
+        )
+        return f"{prefix} {suffix}"
 
     @property
     def unique_id(self) -> str:
