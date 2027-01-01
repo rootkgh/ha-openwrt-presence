@@ -77,3 +77,37 @@ def test_reject_credential_or_url_host_input(host: str) -> None:
     """Only a host can enter URL construction."""
     with pytest.raises(ValueError):
         validate_host(host)
+
+
+def test_parse_optional_hostname_and_ip_metadata() -> None:
+    """Accept optional identity metadata from compatible agents."""
+    raw = client()
+    raw["hostname"] = "living-room-phone"
+    raw["ip_address"] = "192.168.1.142"
+
+    parsed = parse_client(raw)
+
+    assert parsed.hostname == "living-room-phone"
+    assert parsed.ip_address == "192.168.1.142"
+
+
+def test_parse_empty_metadata_as_missing() -> None:
+    """Empty metadata values are represented as missing."""
+    raw = client()
+    raw["hostname"] = ""
+    raw["ip_address"] = None
+
+    parsed = parse_client(raw)
+
+    assert parsed.hostname is None
+    assert parsed.ip_address is None
+
+
+@pytest.mark.parametrize("ip_address", ["not-an-ip", "192.168.1.999"])
+def test_reject_invalid_client_ip_metadata(ip_address: str) -> None:
+    """Reject malformed IP metadata instead of publishing unsafe values."""
+    raw = client()
+    raw["ip_address"] = ip_address
+
+    with pytest.raises(ProtocolError):
+        parse_client(raw)

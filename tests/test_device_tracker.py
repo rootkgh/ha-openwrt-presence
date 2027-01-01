@@ -156,11 +156,16 @@ async def test_config_entry_creates_push_tracker_and_unloads(hass) -> None:
         await hass.async_block_till_done()
 
     states = hass.states.async_all("device_tracker")
-    assert len(states) == 1
-    assert states[0].state == STATE_HOME
-    entity_id = states[0].entity_id
-    assert entity_id == "device_tracker.client_02_00_00_00_00_01"
-    assert states[0].name == "Client 02:00:00:00:00:01"
+    assert len(states) == 2
+    entity_id = "device_tracker.client_02_00_00_00_00_01"
+    global_entity_id = er.async_get(hass).async_get_entity_id(
+        "device_tracker", DOMAIN, f"global_{CLIENT_ID}"
+    )
+    assert global_entity_id is not None
+    assert hass.states.get(entity_id).state == STATE_HOME
+    assert hass.states.get(global_entity_id).state == STATE_HOME
+    assert hass.states.get(global_entity_id).name.endswith("Global")
+    assert hass.states.get(entity_id).name == "Client 02:00:00:00:00:01"
     device = dr.async_get(hass).async_get_device(
         connections={(dr.CONNECTION_NETWORK_MAC, "02:00:00:00:00:01")}
     )
@@ -179,7 +184,7 @@ async def test_config_entry_creates_push_tracker_and_unloads(hass) -> None:
         parse_client(client("present", second_id)), 6
     )
     await hass.async_block_till_done()
-    assert len(hass.states.async_all("device_tracker")) == 2
+    assert len(hass.states.async_all("device_tracker")) == 4
 
     with patch(
         "custom_components.openwrt_presence.ConnectionManager.async_stop",
@@ -188,3 +193,80 @@ async def test_config_entry_creates_push_tracker_and_unloads(hass) -> None:
         assert await hass.config_entries.async_unload(entry.entry_id)
     stop.assert_awaited_once()
     assert hass.states.get(entity_id).state == STATE_UNAVAILABLE
+    assert hass.states.get(global_entity_id).state == STATE_UNAVAILABLE
+
+
+async def test_global_tracker_is_unique_and_transfers_with_owner(hass) -> None:
+    """Only one Global entity exists and it survives its owning AP unloading."""
+    second_agent_id = "11112222333344445555666677778888"
+
+    def make_entry(agent_id: str, title: str, host: str) -> MockConfigEntry:
+        entry = MockConfigEntry(
+            domain=DOMAIN,
+            unique_id=agent_id,
+            title=title,
+            data={
+                "host": host,
+                "port": 8787,
+                CONF_TOKEN: TOKEN,
+                CONF_USE_SSL: False,
+                CONF_VERIFY_SSL: True,
+                CONF_AGENT_ID: agent_id,
+            },
+            options={CONF_ENABLE_NEW_TRACKERS: True},
+        )
+        entry.add_to_hass(hass)
+        return entry
+
+    first = make_entry(AGENT_ID, "AP1", "ap1.local")
+    second_info = info()
+    second_info["agent_id"] = second_agent_id
+
+    async def start_with_snapshot(manager) -> None:
+        state = "present" if manager._entry.data["host"] == "ap1.local" else "absent"
+        manager._store.apply_snapshot(parse_snapshot(snapshot(state)), available=True)
+
+    with (
+        patch(
+            "custom_components.openwrt_presence.ObserverClient.async_get_info",
+            AsyncMock(side_effect=[parse_info(info()), parse_info(second_info)]),
+        ),
+        patch(
+            "custom_components.openwrt_presence.ConnectionManager.async_start",
+            autospec=True,
+            side_effect=start_with_snapshot,
+        ),
+    ):
+        assert await hass.config_entries.async_setup(first.entry_id)
+        await hass.async_block_till_done()
+        second = make_entry(second_agent_id, "AP2", "ap2.local")
+        assert await hass.config_entries.async_setup(second.entry_id)
+        await hass.async_block_till_done()
+
+    registry = er.async_get(hass)
+    global_entity_id = registry.async_get_entity_id(
+        "device_tracker", DOMAIN, f"global_{CLIENT_ID}"
+    )
+    assert global_entity_id is not None
+    assert len(hass.states.async_all("device_tracker")) == 3
+    assert hass.states.get(global_entity_id).state == STATE_HOME
+
+    assert await hass.config_entries.async_unload(first.entry_id)
+    await hass.async_block_till_done()
+
+    # Home Assistant retains the unloaded AP1 entity as a restored
+    # unavailable state; only the live AP2 tracker and Global tracker remain.
+    first_entity_id = registry.async_get_entity_id(
+        "device_tracker", DOMAIN, f"{AGENT_ID}_{CLIENT_ID}"
+    )
+    second_entity_id = registry.async_get_entity_id(
+        "device_tracker", DOMAIN, f"{second_agent_id}_{CLIENT_ID}"
+    )
+    assert first_entity_id is not None
+    assert second_entity_id is not None
+    assert hass.states.get(first_entity_id).state == STATE_UNAVAILABLE
+    assert hass.states.get(second_entity_id).state == STATE_NOT_HOME
+    assert hass.states.get(global_entity_id).state == STATE_NOT_HOME
+    global_registry_entry = registry.async_get(global_entity_id)
+    assert global_registry_entry is not None
+    assert global_registry_entry.config_entry_id == second.entry_id
