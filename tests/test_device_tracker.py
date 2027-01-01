@@ -131,7 +131,7 @@ async def test_two_aps_create_one_client_device_and_three_trackers(hass) -> None
         connections={(dr.CONNECTION_NETWORK_MAC, "02:00:00:00:00:01")}
     )
     assert device is not None
-    assert device.name == "Old-Device-Name"
+    assert device.name == "Galaxy-S24"
 
     registry = er.async_get(hass)
     entities = [
