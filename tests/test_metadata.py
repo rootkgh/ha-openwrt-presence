@@ -65,9 +65,7 @@ def test_preferred_observer_wins_when_it_has_non_empty_value() -> None:
     coordinator.register("ap1", first)
     coordinator.register("ap2", second)
 
-    result = select_client_metadata(
-        coordinator, CLIENT_ID, preferred_observer="ap2"
-    )
+    result = select_client_metadata(coordinator, CLIENT_ID, preferred_observer="ap2")
 
     assert result.hostname == "local-host"
     assert result.hostname_source == "ap2"
