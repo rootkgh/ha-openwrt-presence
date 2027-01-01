@@ -403,7 +403,7 @@ async def test_newest_nonempty_hostname_from_any_observer_updates_all_names(hass
         dr.async_get(hass)
         .async_get_device(connections={(dr.CONNECTION_NETWORK_MAC, mac_name)})
         .name
-        == mac_name
+        == "Galaxy-S25"
     )
     assert hass.states.get(ap2_entity_id).attributes["friendly_name"] == (
         "Galaxy-S25 BE5000"
@@ -421,7 +421,7 @@ async def test_newest_nonempty_hostname_from_any_observer_updates_all_names(hass
         dr.async_get(hass)
         .async_get_device(connections={(dr.CONNECTION_NETWORK_MAC, mac_name)})
         .name
-        == mac_name
+        == "Galaxy-S25"
     )
     assert hass.states.get(ap2_entity_id).attributes["friendly_name"] == (
         "Galaxy-S25 BE5000"
