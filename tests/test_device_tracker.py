@@ -155,7 +155,7 @@ async def test_two_aps_create_one_client_device_and_three_trackers(hass) -> None
     global_state = hass.states.get(global_registry_entry.entity_id)
     assert global_state is not None
     assert "Galaxy-S24 Global" == global_state.attributes["friendly_name"]
-    assert global_registry_entry.name == "Global"
+    assert global_registry_entry.original_name == "Global"
 
     source_names = {
         hass.states.get(item.entity_id).attributes["friendly_name"]
@@ -391,9 +391,9 @@ async def test_newest_nonempty_hostname_from_any_observer_updates_all_names(
     assert hass.states.get(global_entity_id).attributes["friendly_name"] == (
         "Galaxy-S25 Global"
     )
-    assert registry.async_get(global_entity_id).name == "Global"
-    assert registry.async_get(ap1_entity_id).name == "W1700K"
-    assert registry.async_get(ap2_entity_id).name == "BE5000"
+    assert registry.async_get(global_entity_id).original_name == "Global"
+    assert registry.async_get(ap1_entity_id).original_name == "W1700K"
+    assert registry.async_get(ap2_entity_id).original_name == "BE5000"
 
     primary.update_client(parse_client(client("present")), sequence=7)
     await hass.async_block_till_done()
