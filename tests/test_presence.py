@@ -74,3 +74,49 @@ def test_unregister_removes_only_that_observers_contribution() -> None:
     coordinator.unregister("ap1")
 
     assert coordinator.state(CLIENT_ID) == "absent"
+
+
+
+def test_global_platform_owner_receives_existing_and_new_clients() -> None:
+    """The elected global platform gets existing and newly discovered MACs."""
+    store = make_store()
+    coordinator = PresenceCoordinator()
+    coordinator.register("ap1", store)
+    received: list[str] = []
+
+    coordinator.register_global_platform("entry-1", received.append)
+    assert received == [CLIENT_ID]
+
+    second_id = "mac:02:00:00:00:00:02"
+    store.update_client(parse_client(client("present", second_id)), 5)
+    assert received == [CLIENT_ID, second_id]
+
+
+def test_global_platform_ownership_transfers_on_unload() -> None:
+    """The next loaded config-entry platform takes over global entity creation."""
+    coordinator = PresenceCoordinator()
+    coordinator.register("ap1", make_store())
+    first: list[str] = []
+    second: list[str] = []
+    coordinator.register_global_platform("entry-1", first.append)
+    coordinator.register_global_platform("entry-2", second.append)
+
+    coordinator.unregister_global_platform("entry-1")
+
+    assert first == [CLIENT_ID]
+    assert second == [CLIENT_ID]
+
+
+def test_global_availability_requires_at_least_one_healthy_observer() -> None:
+    """Global tracker availability follows the health of all configured APs."""
+    coordinator = PresenceCoordinator()
+    first = make_store("present")
+    second = make_store("absent")
+    coordinator.register("ap1", first)
+    coordinator.register("ap2", second)
+
+    assert coordinator.available is True
+    first.set_available(False)
+    assert coordinator.available is True
+    second.set_available(False)
+    assert coordinator.available is False
