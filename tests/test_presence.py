@@ -169,3 +169,17 @@ def test_global_platform_waits_for_an_opted_in_entry() -> None:
 
     assert disabled == []
     assert enabled == [CLIENT_ID]
+
+
+def test_global_opt_in_resets_after_all_platforms_unload() -> None:
+    """A later fresh setup must opt in again after every platform is removed."""
+    coordinator = PresenceCoordinator()
+    coordinator.register("ap1", make_store())
+    received: list[str] = []
+    coordinator.register_global_platform(
+        "entry-1", received.append, enabled=True
+    )
+
+    coordinator.unregister_global_platform("entry-1")
+
+    assert coordinator.global_enabled is False
