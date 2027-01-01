@@ -9,6 +9,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.openwrt_presence.const import (
     CONF_AGENT_ID,
+    CONF_OBSERVER_NAME,
     CONF_TOKEN,
     CONF_USE_SSL,
     CONF_VERIFY_SSL,
@@ -18,6 +19,7 @@ from custom_components.openwrt_presence.const import (
 from .helpers import AGENT_ID, TOKEN
 
 INPUT = {
+    CONF_OBSERVER_NAME: "W1700K",
     CONF_HOST: "router.local",
     CONF_PORT: 8787,
     CONF_TOKEN: TOKEN,
@@ -46,6 +48,7 @@ async def test_manual_flow(hass) -> None:
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"] == DATA
     assert result["result"].unique_id == AGENT_ID
+    assert result["title"] == "W1700K"
 
 
 async def test_duplicate_prevention(hass) -> None:
@@ -117,6 +120,7 @@ async def test_reconfigure_updates_endpoint_and_preserves_identity(hass) -> None
     assert result["type"] is FlowResultType.ABORT
     assert entry.data[CONF_HOST] == "new-router.local"
     assert entry.data[CONF_PORT] == 8788
+    assert entry.title == "W1700K"
     assert entry.unique_id == AGENT_ID
 
 
