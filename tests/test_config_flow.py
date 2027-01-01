@@ -204,10 +204,9 @@ async def test_zeroconf_discovery_joins_existing_parent(hass) -> None:
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "observer_added"
     assert len(entry.subentries) == 2
-    assert {subentry.unique_id for subentry in entry.subentries.values()} == {
-        AGENT_ID,
-        second_id,
-    }
+    observer_ids = {subentry.unique_id for subentry in entry.subentries.values()}
+    assert AGENT_ID in observer_ids
+    assert second_id in observer_ids
 
 
 async def test_reconfigure_observer_can_change_ap_name(hass) -> None:
