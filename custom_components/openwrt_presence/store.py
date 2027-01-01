@@ -84,7 +84,10 @@ class ObserverStore:
         if is_new:
             for listener in tuple(self._new_client_listeners):
                 listener(client.id)
-        if changed or self.metadata_observed_at.get(client.id, {}) != previous_metadata_times:
+        if (
+            changed
+            or self.metadata_observed_at.get(client.id, {}) != previous_metadata_times
+        ):
             self._notify_client(client.id)
 
     @callback
