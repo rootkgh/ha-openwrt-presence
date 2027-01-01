@@ -123,15 +123,15 @@ async def test_two_aps_create_one_client_device_and_three_trackers(hass) -> None
     trackers = hass.states.async_all("device_tracker")
     assert len(trackers) == 3
     states_by_name = {item.attributes["friendly_name"]: item.state for item in trackers}
-    assert states_by_name["Galaxy-S24 W1700K"] != STATE_HOME
+    assert states_by_name["Old-Device-Name W1700K"] != STATE_HOME
     assert states_by_name["Galaxy-S24 BE5000"] == STATE_HOME
-    assert states_by_name["Galaxy-S24 Global"] == STATE_HOME
+    assert states_by_name["Old-Device-Name Global"] == STATE_HOME
 
     device = dr.async_get(hass).async_get_device(
         connections={(dr.CONNECTION_NETWORK_MAC, "02:00:00:00:00:01")}
     )
     assert device is not None
-    assert device.name == "Galaxy-S24"
+    assert device.name == "Old-Device-Name"
 
     registry = er.async_get(hass)
     entities = [
@@ -155,7 +155,7 @@ async def test_two_aps_create_one_client_device_and_three_trackers(hass) -> None
     )
     global_state = hass.states.get(global_registry_entry.entity_id)
     assert global_state is not None
-    assert "Galaxy-S24 Global" == global_state.attributes["friendly_name"]
+    assert "Old-Device-Name Global" == global_state.attributes["friendly_name"]
     assert global_registry_entry.name == "Global"
 
     source_names = {
@@ -167,8 +167,8 @@ async def test_two_aps_create_one_client_device_and_three_trackers(hass) -> None
     assert {
         item.name for item in entities if not item.unique_id.startswith("global_mac:")
     } == {
-        "Galaxy-S24 W1700K",
-        "Galaxy-S24 BE5000",
+        "W1700K",
+        "BE5000",
     }
 
     assert await hass.config_entries.async_unload(entry.entry_id)
@@ -303,8 +303,8 @@ async def test_zeroconf_service_name_is_shortened_in_tracker(hass) -> None:
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
-async def test_hostname_from_primary_observer_updates_all_ap_names(hass) -> None:
-    """A hostname from the primary DHCP observer is shared by every AP."""
+async def test_newest_nonempty_hostname_from_any_observer_updates_all_names(hass) -> None:
+    """The newest non-empty hostname from any AP names the shared client."""
     entry = _parent_entry(hass)
 
     async def start_with_snapshot(manager, *, wait_for_snapshot=True) -> None:
@@ -356,12 +356,12 @@ async def test_hostname_from_primary_observer_updates_all_ap_names(hass) -> None
     assert ap2_entity_id is not None
     ap2_state = hass.states.get(ap2_entity_id)
     assert ap2_state is not None
-    assert ap2_state.attributes["friendly_name"] == "Galaxy-S24 BE5000"
+    assert ap2_state.attributes["friendly_name"] == "Old-Device-Name BE5000"
     assert hass.states.get(ap1_entity_id).attributes["friendly_name"] == (
-        "Galaxy-S24 W1700K"
+        "Old-Device-Name W1700K"
     )
     assert hass.states.get(global_entity_id).attributes["friendly_name"] == (
-        "Galaxy-S24 Global"
+        "Old-Device-Name Global"
     )
 
     device = dr.async_get(hass).async_get_device(
