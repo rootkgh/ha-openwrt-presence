@@ -505,7 +505,9 @@ def build_migration_inventory(
                 )
                 if len(
                     {
-                        _registry_comparison_value(getattr(device_by_id[device_id], field, None))
+                        _registry_comparison_value(
+                            getattr(device_by_id[device_id], field, None)
+                        )
                         for device_id in {
                             item.device_id
                             for item in grouped
