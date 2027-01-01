@@ -1,7 +1,7 @@
 """Source-aware DHCP metadata selection tests."""
 
 from custom_components.openwrt_presence.metadata import select_client_metadata
-from custom_components.openwrt_presence.models import parse_snapshot
+from custom_components.openwrt_presence.models import parse_client, parse_snapshot
 from custom_components.openwrt_presence.store import ObserverStore
 
 from .helpers import CLIENT_ID, client, snapshot
@@ -54,7 +54,7 @@ def test_source_tracker_prefers_local_value_and_falls_back_per_field() -> None:
     )
     ap_two = make_store(
         generated_at="2026-07-23T12:00:00Z",
-        hostname="AP-Two-Name",
+        hostname="",
         ip_address="192.0.2.20",
     )
 
@@ -64,9 +64,9 @@ def test_source_tracker_prefers_local_value_and_falls_back_per_field() -> None:
         preferred_source="ap-two",
     )
 
-    assert metadata.hostname == "AP-Two-Name"
+    assert metadata.hostname == "AP-One-Name"
     assert metadata.ip_address == "192.0.2.20"
-    assert metadata.hostname_source == "ap-two"
+    assert metadata.hostname_source == "ap-one"
     assert metadata.ip_address_source == "ap-two"
 
 
@@ -80,12 +80,7 @@ def test_empty_source_metadata_does_not_erase_previous_value() -> None:
     raw_client = client()
     raw_client["hostname"] = ""
     raw_client["ip_address"] = ""
-    store.update_client(
-        __import__(
-            "custom_components.openwrt_presence.models", fromlist=["parse_client"]
-        ).parse_client(raw_client),
-        5,
-    )
+    store.update_client(parse_client(raw_client), 5)
 
     metadata = select_client_metadata({"ap-one": store}, CLIENT_ID)
 
