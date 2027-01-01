@@ -224,7 +224,7 @@ async def test_global_tracker_is_unique_and_transfers_with_owner(hass) -> None:
     second_info["agent_id"] = second_agent_id
 
     async def start_with_snapshot(manager) -> None:
-        state = "present" if manager._client.host == "ap1.local" else "absent"
+        state = "present" if manager._entry.data["host"] == "ap1.local" else "absent"
         manager._store.apply_snapshot(parse_snapshot(snapshot(state)), available=True)
 
     with (
