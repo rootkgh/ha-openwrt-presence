@@ -164,13 +164,13 @@ async def test_config_entry_creates_push_tracker_and_unloads(hass) -> None:
     assert global_entity_id is not None
     assert hass.states.get(entity_id).state == STATE_HOME
     assert hass.states.get(global_entity_id).state == STATE_HOME
-    assert hass.states.get(global_entity_id).name.endswith("Global")
-    assert hass.states.get(entity_id).name == "Client 02:00:00:00:00:01"
+    assert hass.states.get(global_entity_id).name == "Global · 02:00:00:00:00:01"
+    assert hass.states.get(entity_id).name == "Observer · 02:00:00:00:00:01"
     device = dr.async_get(hass).async_get_device(
         connections={(dr.CONNECTION_NETWORK_MAC, "02:00:00:00:00:01")}
     )
     assert device is not None
-    assert device.name == "Client 02:00:00:00:00:01"
+    assert device.name == "02:00:00:00:00:01"
     entity_entry = er.async_get(hass).async_get(entity_id)
     assert entity_entry is not None
     assert entity_entry.device_id == device.id
