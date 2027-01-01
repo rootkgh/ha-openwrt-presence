@@ -9,6 +9,7 @@ from .models import PresenceState
 from .store import ObserverStore
 
 Listener = Callable[[str], None]
+AddGlobalClient = Callable[[str], None]
 
 
 @dataclass(slots=True)
@@ -20,29 +21,35 @@ class _Observer:
 
 
 class PresenceCoordinator:
-    """Aggregate Wi-Fi presence by MAC without coupling config entries.
-
-    Each config entry continues to own its connection manager and ObserverStore.
-    This coordinator only combines their authoritative presence observations.
-    """
+    """Aggregate Wi-Fi presence and elect one config entry to host global entities."""
 
     def __init__(self) -> None:
         self._observers: dict[str, _Observer] = {}
         self._listeners: set[Listener] = set()
+        self._global_platforms: dict[str, AddGlobalClient] = {}
+        self._global_owner: str | None = None
 
     @property
     def observers(self) -> dict[str, ObserverStore]:
         """Return registered observer stores keyed by stable observer ID."""
-        return {observer_id: observer.store for observer_id, observer in self._observers.items()}
+        return {
+            observer_id: observer.store
+            for observer_id, observer in self._observers.items()
+        }
 
     @property
     def client_ids(self) -> set[str]:
-        """Return every client currently or previously known by a source."""
+        """Return every client currently known by at least one source."""
         return {
             client_id
             for observer in self._observers.values()
             for client_id in observer.store.clients
         }
+
+    @property
+    def available(self) -> bool:
+        """Return whether at least one observer can currently provide state."""
+        return any(observer.store.available for observer in self._observers.values())
 
     def register(self, observer_id: str, store: ObserverStore) -> None:
         """Register one observer store and listen for its state changes."""
@@ -63,6 +70,7 @@ class PresenceCoordinator:
                 )
             )
         self._observers[observer_id] = observer
+        self._notify_all()
 
     def unregister(self, observer_id: str) -> None:
         """Remove one observer and its contributions, preserving other sources."""
@@ -74,6 +82,36 @@ class PresenceCoordinator:
         for client_id in observer.store.clients:
             self._notify(client_id)
 
+    def register_global_platform(
+        self, platform_id: str, add_client: AddGlobalClient
+    ) -> Callable[[], None]:
+        """Elect one loaded config-entry platform to host global trackers."""
+        self._global_platforms[platform_id] = add_client
+        if self._global_owner is None:
+            self._global_owner = platform_id
+            for client_id in sorted(self.client_ids):
+                add_client(client_id)
+
+        def unsubscribe() -> None:
+            self.unregister_global_platform(platform_id)
+
+        return unsubscribe
+
+    def unregister_global_platform(self, platform_id: str) -> None:
+        """Transfer global entity ownership when its config-entry platform unloads."""
+        self._global_platforms.pop(platform_id, None)
+        if self._global_owner != platform_id:
+            return
+        self._global_owner = next(iter(self._global_platforms), None)
+        callback = (
+            self._global_platforms.get(self._global_owner)
+            if self._global_owner is not None
+            else None
+        )
+        if callback is not None:
+            for client_id in sorted(self.client_ids):
+                callback(client_id)
+
     def subscribe(self, listener: Listener) -> Callable[[], None]:
         """Subscribe to aggregate client changes; receives the affected MAC ID."""
         self._listeners.add(listener)
@@ -84,32 +122,25 @@ class PresenceCoordinator:
         return unsubscribe
 
     def state(self, client_id: str) -> PresenceState:
-        """Return aggregate state, ignoring stale presence from unavailable sources."""
+        """Return present if any AP sees the client, absent only if all are healthy."""
         if not self._observers:
             return "unknown"
 
         saw_unknown = False
-        saw_source = False
         for observer in self._observers.values():
             store = observer.store
             client = store.clients.get(client_id)
-            if client is None:
-                if not store.available:
-                    saw_unknown = True
-                continue
-            saw_source = True
             if not store.available:
                 saw_unknown = True
-            elif client.state == "present":
+                continue
+            if client is not None and client.state == "present":
                 return "present"
-            elif client.state == "unknown":
+            if client is not None and client.state == "unknown":
                 saw_unknown = True
 
         if saw_unknown:
             return "unknown"
-        if saw_source or self._observers:
-            return "absent"
-        return "unknown"
+        return "absent"
 
     def _on_new_client(self, observer_id: str, client_id: str) -> None:
         observer = self._observers.get(observer_id)
@@ -119,10 +150,15 @@ class PresenceCoordinator:
                     client_id, lambda client_id=client_id: self._notify(client_id)
                 )
             )
+        self._notify(client_id)
 
     def _notify(self, client_id: str) -> None:
         for listener in tuple(self._listeners):
             listener(client_id)
+        if self._global_owner is not None:
+            callback = self._global_platforms.get(self._global_owner)
+            if callback is not None:
+                callback(client_id)
 
     def _notify_all(self) -> None:
         for client_id in self.client_ids:
