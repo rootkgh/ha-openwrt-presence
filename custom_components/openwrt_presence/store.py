@@ -32,6 +32,10 @@ class ObserverStore:
     def apply_snapshot(self, snapshot: Snapshot, *, available: bool) -> None:
         """Atomically replace state and notify only changed clients."""
         previous = self.clients
+        previous_metadata_times = {
+            client_id: dict(fields)
+            for client_id, fields in self.metadata_observed_at.items()
+        }
         current = {client.id: client for client in snapshot.clients}
         observed_at = datetime.now(UTC)
         for client_id, client in current.items():
@@ -50,7 +54,11 @@ class ObserverStore:
         changed_ids = {
             client_id
             for client_id in current.keys() | previous.keys()
-            if current.get(client_id) != previous.get(client_id)
+            if (
+                current.get(client_id) != previous.get(client_id)
+                or self.metadata_observed_at.get(client_id, {})
+                != previous_metadata_times.get(client_id, {})
+            )
         }
         for client_id in changed_ids:
             self._notify_client(client_id)
@@ -61,13 +69,14 @@ class ObserverStore:
         """Apply one validated event immediately."""
         is_new = client.id not in self.clients
         changed = self.clients.get(client.id) != client
+        previous_metadata_times = dict(self.metadata_observed_at.get(client.id, {}))
         self._record_metadata(client.id, client, datetime.now(UTC))
         self.clients[client.id] = client
         self.sequence = sequence
         if is_new:
             for listener in tuple(self._new_client_listeners):
                 listener(client.id)
-        if changed:
+        if changed or self.metadata_observed_at.get(client.id, {}) != previous_metadata_times:
             self._notify_client(client.id)
 
     @callback
