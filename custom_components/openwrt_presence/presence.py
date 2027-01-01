@@ -116,7 +116,7 @@ class PresenceCoordinator:
             else None
         )
         if callback is not None:
-            for client_id in sorted(self.client_ids):
+            for client_id in sorted(self.known_client_ids):
                 callback(client_id)
 
     def subscribe(self, listener: Listener) -> Callable[[], None]:
