@@ -31,6 +31,11 @@ class PresenceCoordinator:
         self._listeners: set[Listener] = set()
 
     @property
+    def observers(self) -> dict[str, ObserverStore]:
+        """Return registered observer stores keyed by stable observer ID."""
+        return {observer_id: observer.store for observer_id, observer in self._observers.items()}
+
+    @property
     def client_ids(self) -> set[str]:
         """Return every client currently or previously known by a source."""
         return {
