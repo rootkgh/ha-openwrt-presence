@@ -176,9 +176,7 @@ def test_global_opt_in_resets_after_all_platforms_unload() -> None:
     coordinator = PresenceCoordinator()
     coordinator.register("ap1", make_store())
     received: list[str] = []
-    coordinator.register_global_platform(
-        "entry-1", received.append, enabled=True
-    )
+    coordinator.register_global_platform("entry-1", received.append, enabled=True)
 
     coordinator.unregister_global_platform("entry-1")
 
