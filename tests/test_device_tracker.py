@@ -219,7 +219,6 @@ async def test_global_tracker_is_unique_and_transfers_with_owner(hass) -> None:
         return entry
 
     first = make_entry(AGENT_ID, "AP1", "ap1.local")
-    second = make_entry(second_agent_id, "AP2", "ap2.local")
     second_info = info()
     second_info["agent_id"] = second_agent_id
 
@@ -240,6 +239,7 @@ async def test_global_tracker_is_unique_and_transfers_with_owner(hass) -> None:
     ):
         assert await hass.config_entries.async_setup(first.entry_id)
         await hass.async_block_till_done()
+        second = make_entry(second_agent_id, "AP2", "ap2.local")
         assert await hass.config_entries.async_setup(second.entry_id)
         await hass.async_block_till_done()
 
