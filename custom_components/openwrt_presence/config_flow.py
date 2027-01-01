@@ -214,7 +214,11 @@ class OpenWrtPresenceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         entry = self._get_reauth_entry()
         errors: dict[str, str] = {}
         if user_input is not None:
-            candidate = {**entry.data, CONF_TOKEN: user_input[CONF_TOKEN]}
+            candidate = {
+                **entry.data,
+                CONF_OBSERVER_NAME: entry.data.get(CONF_OBSERVER_NAME, entry.title),
+                CONF_TOKEN: user_input[CONF_TOKEN],
+            }
             try:
                 data, agent_id = await _validate_input(self.hass, candidate)
             except Exception as err:  # noqa: BLE001
