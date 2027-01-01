@@ -56,3 +56,23 @@ The current reference observer does not advertise the proposed
 is the working setup path for that implementation. The integration already
 accepts a future announcement containing `agent_id` and optional `tls`
 properties, but no discovery claim is made for the current observer release.
+
+
+## Optional client identity metadata
+
+A v1 client object may additionally include `hostname` and `ip_address`.
+Both fields are optional; absent, null, or empty values mean that the observer
+has no current value for that field. A non-empty IP value must be a valid IPv4
+or IPv6 address. These fields do not affect Wi-Fi presence and must never cause
+a client to be considered present by themselves.
+
+When multiple observer config entries are active, the integration keeps the
+latest non-empty hostname and IP observations independently for each MAC
+address. An empty value from one observer does not erase a valid value from
+another observer or its own previous non-empty observation. AP-specific
+tracker metadata prefers that AP's non-empty field and falls back to the
+newest non-empty value from another observer.
+
+Observation times are recorded when Home Assistant receives a validated
+snapshot or client event. They are not DHCP lease-renewal timestamps; protocol
+v1 does not expose a DHCP lease renewal time.
