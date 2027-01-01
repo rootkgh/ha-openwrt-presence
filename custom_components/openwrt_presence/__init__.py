@@ -97,6 +97,7 @@ async def async_setup_entry(
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     except Exception:
         await manager.async_stop()
+        coordinator.unregister(info.agent_id)
         raise
     return True
 
