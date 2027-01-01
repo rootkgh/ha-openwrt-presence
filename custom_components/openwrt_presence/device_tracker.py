@@ -159,7 +159,7 @@ class LegacyOpenWrtClientTracker(ScannerEntity):
     def extra_state_attributes(self) -> dict[str, Any]:
         """Expose the source's best-known DHCP metadata."""
         metadata = select_client_metadata(
-            {self._entry.unique_id: self._store}, self._client_id
+            {self._entry.unique_id or self._entry.entry_id: self._store}, self._client_id
         )
         attributes: dict[str, Any] = {}
         if metadata.hostname:
@@ -172,7 +172,7 @@ class LegacyOpenWrtClientTracker(ScannerEntity):
     def name(self) -> str:
         """Use the DHCP hostname when available, otherwise the MAC address."""
         metadata = select_client_metadata(
-            {self._entry.unique_id: self._store}, self._client_id
+            {self._entry.unique_id or self._entry.entry_id: self._store}, self._client_id
         )
         return f"{metadata.hostname or self._mac} {self._entry.title} Presence"
 
