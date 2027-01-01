@@ -52,6 +52,10 @@ class PresenceCoordinator:
         """Return all MACs seen during this coordinator lifetime."""
         return set(self._known_client_ids)
 
+    def remember_client_ids(self, client_ids: set[str]) -> None:
+        """Restore known MAC identities from the Home Assistant entity registry."""
+        self._known_client_ids.update(client_ids)
+
     @property
     def available(self) -> bool:
         """Return whether at least one observer can currently provide state."""
