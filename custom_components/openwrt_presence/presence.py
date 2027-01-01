@@ -124,6 +124,8 @@ class PresenceCoordinator:
             if is_enabled
         ]
         self._global_owner = next(iter(enabled_owners or self._global_platforms), None)
+        if not self._global_platforms:
+            self._global_enabled = False
         callback = (
             self._global_platforms.get(self._global_owner)
             if self._global_owner is not None
