@@ -156,11 +156,16 @@ async def test_config_entry_creates_push_tracker_and_unloads(hass) -> None:
         await hass.async_block_till_done()
 
     states = hass.states.async_all("device_tracker")
-    assert len(states) == 1
-    assert states[0].state == STATE_HOME
-    entity_id = states[0].entity_id
-    assert entity_id == "device_tracker.client_02_00_00_00_00_01"
-    assert states[0].name == "Client 02:00:00:00:00:01"
+    assert len(states) == 2
+    entity_id = "device_tracker.client_02_00_00_00_00_01"
+    global_entity_id = er.async_get(hass).async_get_entity_id(
+        "device_tracker", DOMAIN, f"global_{CLIENT_ID}"
+    )
+    assert global_entity_id is not None
+    assert hass.states.get(entity_id).state == STATE_HOME
+    assert hass.states.get(global_entity_id).state == STATE_HOME
+    assert hass.states.get(global_entity_id).name.endswith("Global")
+    assert hass.states.get(entity_id).name == "Client 02:00:00:00:00:01"
     device = dr.async_get(hass).async_get_device(
         connections={(dr.CONNECTION_NETWORK_MAC, "02:00:00:00:00:01")}
     )
@@ -179,7 +184,7 @@ async def test_config_entry_creates_push_tracker_and_unloads(hass) -> None:
         parse_client(client("present", second_id)), 6
     )
     await hass.async_block_till_done()
-    assert len(hass.states.async_all("device_tracker")) == 2
+    assert len(hass.states.async_all("device_tracker")) == 4
 
     with patch(
         "custom_components.openwrt_presence.ConnectionManager.async_stop",
@@ -188,3 +193,4 @@ async def test_config_entry_creates_push_tracker_and_unloads(hass) -> None:
         assert await hass.config_entries.async_unload(entry.entry_id)
     stop.assert_awaited_once()
     assert hass.states.get(entity_id).state == STATE_UNAVAILABLE
+    assert hass.states.get(global_entity_id).state == STATE_UNAVAILABLE
