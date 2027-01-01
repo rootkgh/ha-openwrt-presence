@@ -786,9 +786,7 @@ def test_secure_backup_verifier_checks_content_and_returns_metadata_only(tmp_pat
     }
     stored = persist_secure_migration_backup_payload(payload, tmp_path)
 
-    verified = verify_secure_migration_backup(
-        "verify_me", tmp_path, stored["sha256"]
-    )
+    verified = verify_secure_migration_backup("verify_me", tmp_path, stored["sha256"])
 
     assert verified["read_back_verified"] is True
     assert verified["restore_applied"] is False
