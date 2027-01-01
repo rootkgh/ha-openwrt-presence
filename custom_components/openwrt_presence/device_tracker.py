@@ -92,7 +92,7 @@ def _async_migrate_legacy_entity_ids(
     legacy_prefix = f"device_tracker.openwrt_presence_{entry.unique_id}_mac_"
     unique_id_prefix = f"{entry.unique_id}_mac:"
 
-    for registry_entry in registry.entities.values():
+    for registry_entry in list(registry.entities.values()):
         if (
             registry_entry.domain != "device_tracker"
             or registry_entry.platform != "openwrt_presence"
