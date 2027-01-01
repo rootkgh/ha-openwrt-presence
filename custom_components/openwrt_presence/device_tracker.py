@@ -134,8 +134,7 @@ def _async_migrate_legacy_entity_ids(
 class OpenWrtClientTracker(ScannerEntity):
     """One observer-specific network client tracker."""
 
-    _attr_has_entity_name = True
-    _attr_name = None
+    _attr_has_entity_name = False
     _attr_should_poll = False
 
     def __init__(
@@ -161,8 +160,14 @@ class OpenWrtClientTracker(ScannerEntity):
         metadata = self._metadata()
         return DeviceInfo(
             connections={(CONNECTION_NETWORK_MAC, self._mac)},
-            name=metadata.hostname or f"Client {self._mac}",
+            name=metadata.hostname or self._mac,
         )
+
+    @property
+    def name(self) -> str:
+        """Show the observer name and client identity in every AP tracker."""
+        metadata = self._metadata()
+        return f"{self._entry.title} · {metadata.hostname or self._mac}"
 
     @property
     def extra_state_attributes(self) -> dict[str, str | None]:
@@ -246,8 +251,7 @@ class OpenWrtClientTracker(ScannerEntity):
 class OpenWrtGlobalClientTracker(ScannerEntity):
     """One MAC-based tracker representing presence across all configured APs."""
 
-    _attr_has_entity_name = True
-    _attr_name = "Global"
+    _attr_has_entity_name = False
     _attr_should_poll = False
 
     def __init__(
@@ -264,6 +268,12 @@ class OpenWrtGlobalClientTracker(ScannerEntity):
         self._attr_mac_address = self._mac
 
     @property
+    def name(self) -> str:
+        """Show Global and the client hostname or MAC."""
+        metadata = self._metadata()
+        return f"Global · {metadata.hostname or self._mac}"
+
+    @property
     def unique_id(self) -> str:
         """Keep one stable global identity per MAC, independent of AP ownership."""
         return f"global_{self._client_id}"
@@ -274,7 +284,7 @@ class OpenWrtGlobalClientTracker(ScannerEntity):
         metadata = self._metadata()
         return DeviceInfo(
             connections={(CONNECTION_NETWORK_MAC, self._mac)},
-            name=metadata.hostname or f"Client {self._mac}",
+            name=metadata.hostname or self._mac,
         )
 
     @property
