@@ -73,8 +73,7 @@ class ObserverStore:
             client_id
             for client_id in current.keys() | previous.keys()
             if current.get(client_id) != previous.get(client_id)
-            or hostname_times.get(client_id)
-            != previous_hostname_times.get(client_id)
+            or hostname_times.get(client_id) != previous_hostname_times.get(client_id)
             or ip_address_times.get(client_id)
             != previous_ip_address_times.get(client_id)
         }
