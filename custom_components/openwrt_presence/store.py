@@ -96,16 +96,16 @@ class ObserverStore:
             )
         timestamp = observed_at or client.last_seen_at
         if client.hostname and (
-            previous is None or client.hostname != previous.hostname
+            previous is None
+            or client.hostname != previous.hostname
+            or client.id not in self.hostname_observed_at
         ):
-            self.hostname_observed_at[client.id] = timestamp
-        elif client.hostname and client.id not in self.hostname_observed_at:
             self.hostname_observed_at[client.id] = timestamp
         if client.ip_address and (
-            previous is None or client.ip_address != previous.ip_address
+            previous is None
+            or client.ip_address != previous.ip_address
+            or client.id not in self.ip_address_observed_at
         ):
-            self.ip_address_observed_at[client.id] = timestamp
-        elif client.ip_address and client.id not in self.ip_address_observed_at:
             self.ip_address_observed_at[client.id] = timestamp
         is_new = previous is None
         changed = previous != client
