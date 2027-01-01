@@ -65,7 +65,11 @@ async def async_setup_entry(
                 ]
             )
 
-        coordinator.register_global_platform(entry.entry_id, async_global_client_added)
+        coordinator.register_global_platform(
+            entry.entry_id,
+            async_global_client_added,
+            enabled=bool(entry.options.get(CONF_ENABLE_NEW_TRACKERS, False)),
+        )
 
 
 @callback
