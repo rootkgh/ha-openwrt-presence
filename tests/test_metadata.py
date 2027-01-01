@@ -88,7 +88,6 @@ def test_empty_source_metadata_does_not_erase_previous_value() -> None:
     assert metadata.ip_address == "192.0.2.10"
 
 
-
 def test_repeated_snapshot_refreshes_metadata_recency_and_notifies() -> None:
     """A later snapshot refreshes recency even when the value is unchanged."""
     store = make_store(
