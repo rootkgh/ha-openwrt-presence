@@ -33,6 +33,7 @@ def make_tracker(
     entry = MockConfigEntry(
         domain=DOMAIN,
         unique_id=AGENT_ID,
+        title="Observer",
         options={CONF_ENABLE_NEW_TRACKERS: True},
     )
     entry.add_to_hass(hass)
@@ -107,6 +108,18 @@ async def test_authoritative_snapshot_omission_means_away(hass) -> None:
     state = hass.states.get("device_tracker.phone")
     assert state is not None
     assert state.state == STATE_NOT_HOME
+
+
+async def test_entity_names_follow_hostname_and_observer(hass) -> None:
+    """AP tracker names use the observer label and latest hostname."""
+    tracker, store = make_tracker(hass)
+    tracker.hass = hass
+    raw = client("present")
+    raw["hostname"] = "phone"
+    store.update_client(parse_client(raw), 5)
+
+    assert tracker.name == "Observer · phone"
+    assert tracker.device_info["name"] == "phone"
 
 
 async def test_disabled_by_default(hass) -> None:
