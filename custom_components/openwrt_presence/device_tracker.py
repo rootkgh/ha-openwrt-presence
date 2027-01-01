@@ -245,7 +245,7 @@ class OpenWrtGlobalClientTracker(ScannerEntity):
     """One MAC-based tracker representing presence across all configured APs."""
 
     _attr_has_entity_name = True
-    _attr_name = None
+    _attr_name = "Global"
     _attr_should_poll = False
 
     def __init__(
