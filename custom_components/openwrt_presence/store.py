@@ -23,6 +23,7 @@ class ObserverStore:
     sequence: int | None = None
     available: bool = False
     metadata_observed_at: dict[str, dict[str, datetime]] = field(default_factory=dict)
+    metadata_values: dict[str, dict[str, str]] = field(default_factory=dict)
     _client_listeners: dict[str, set[Listener]] = field(default_factory=dict)
     _availability_listeners: set[Listener] = field(default_factory=set)
     _new_client_listeners: set[NewClientListener] = field(default_factory=set)
@@ -37,6 +38,7 @@ class ObserverStore:
             self._record_metadata(client_id, client, observed_at)
         for client_id in previous.keys() - current.keys():
             self.metadata_observed_at.pop(client_id, None)
+            self.metadata_values.pop(client_id, None)
         self.clients = current
         self.stream_epoch = snapshot.stream_epoch
         self.sequence = snapshot.sequence
@@ -73,6 +75,7 @@ class ObserverStore:
         """Remove evicted source state while retaining registry identity."""
         if self.clients.pop(client_id, None) is not None:
             self.metadata_observed_at.pop(client_id, None)
+            self.metadata_values.pop(client_id, None)
             self._notify_client(client_id)
         self.sequence = sequence
 
@@ -119,13 +122,18 @@ class ObserverStore:
         return lambda: self._new_client_listeners.discard(listener)
 
     @callback
-    def _record_metadata(self, client_id: str, client: Client, observed_at: datetime) -> None:
-        """Record receipt time for each non-empty metadata field independently."""
+    def _record_metadata(
+        self, client_id: str, client: Client, observed_at: datetime
+    ) -> None:
+        """Retain the latest non-empty value and receipt time per field."""
         fields = self.metadata_observed_at.setdefault(client_id, {})
+        values = self.metadata_values.setdefault(client_id, {})
         if client.hostname:
             fields["hostname"] = observed_at
+            values["hostname"] = client.hostname
         if client.ip_address:
             fields["ip_address"] = observed_at
+            values["ip_address"] = client.ip_address
 
     @callback
     def _notify_client(self, client_id: str) -> None:
