@@ -11,7 +11,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import OpenWrtPresenceConfigEntry
 from .config_flow import CONF_ENABLE_NEW_TRACKERS
 from .const import DOMAIN
-from .metadata import select_client_metadata
+from .metadata import ClientMetadata, select_client_metadata
 from .presence import PresenceCoordinator
 from .store import ObserverStore
 
@@ -144,7 +144,7 @@ class OpenWrtClientTracker(ScannerEntity):
             ),
         }
 
-    def _metadata(self):
+    def _metadata(self) -> ClientMetadata:
         """Select local metadata first, falling back to other observers."""
         coordinator = self.hass.data.get(DOMAIN, {}).get("presence_coordinator")
         if not isinstance(coordinator, PresenceCoordinator):
@@ -189,9 +189,12 @@ class OpenWrtClientTracker(ScannerEntity):
         self.async_on_remove(self._store.subscribe_availability(self._async_write))
         coordinator = self.hass.data.get(DOMAIN, {}).get("presence_coordinator")
         if isinstance(coordinator, PresenceCoordinator):
-            self.async_on_remove(
-                coordinator.subscribe(lambda _client_id: self._async_write())
-            )
+            @callback
+            def coordinator_changed(client_id: str) -> None:
+                if client_id == self._client_id:
+                    self._async_write()
+
+            self.async_on_remove(coordinator.subscribe(coordinator_changed))
 
     @callback
     def _async_write(self) -> None:
