@@ -116,9 +116,9 @@ async def test_two_aps_create_one_client_device_and_three_trackers(hass) -> None
     ap1_tracker = OpenWrtClientTracker(entry, CLIENT_ID, "observer-one")
     ap2_tracker = OpenWrtClientTracker(entry, CLIENT_ID, "observer-two")
     global_tracker = OpenWrtClientTracker(entry, CLIENT_ID, None)
-    assert ap1_tracker.name == "Galaxy-S24 W1700K"
-    assert ap2_tracker.name == "Galaxy-S24 BE5000"
-    assert global_tracker.name == "Galaxy-S24 Global"
+    assert ap1_tracker.name == "W1700K"
+    assert ap2_tracker.name == "BE5000"
+    assert global_tracker.name == "Global"
 
     trackers = hass.states.async_all("device_tracker")
     assert len(trackers) == 3
@@ -156,17 +156,14 @@ async def test_two_aps_create_one_client_device_and_three_trackers(hass) -> None
     global_state = hass.states.get(global_registry_entry.entity_id)
     assert global_state is not None
     assert "Galaxy-S24 Global" == global_state.attributes["friendly_name"]
-    assert global_registry_entry.name == "Galaxy-S24 Global"
+    assert global_registry_entry.name == "Global"
 
     source_names = {
         hass.states.get(item.entity_id).attributes["friendly_name"]
         for item in entities
         if not item.unique_id.startswith("global_mac:")
     }
-    assert source_names == {
-        "Galaxy-S24 W1700K",
-        "Galaxy-S24 BE5000",
-    }
+    assert source_names == {"W1700K", "BE5000"}
     assert {
         item.name for item in entities if not item.unique_id.startswith("global_mac:")
     } == {
@@ -395,13 +392,13 @@ async def test_hostname_from_primary_observer_updates_all_ap_names(hass) -> None
     assert hass.states.get(global_entity_id).attributes["friendly_name"] == (
         "Galaxy-S25 Global"
     )
-    assert registry.async_get(global_entity_id).name == "Galaxy-S25 Global"
-    assert registry.async_get(ap1_entity_id).name == "Galaxy-S25 W1700K"
-    assert registry.async_get(ap2_entity_id).name == "Galaxy-S25 BE5000"
+    assert registry.async_get(global_entity_id).name == "Global"
+    assert registry.async_get(ap1_entity_id).name == "W1700K"
+    assert registry.async_get(ap2_entity_id).name == "BE5000"
 
     primary.update_client(parse_client(client("present")), sequence=7)
     await hass.async_block_till_done()
-    # AP2 metadata must never replace the authoritative W1700K DHCP result.
+    # Empty metadata from either observer must not erase the latest valid hostname.
     mac_name = "02:00:00:00:00:01"
     assert (
         dr.async_get(hass)
@@ -410,13 +407,13 @@ async def test_hostname_from_primary_observer_updates_all_ap_names(hass) -> None
         == mac_name
     )
     assert hass.states.get(ap2_entity_id).attributes["friendly_name"] == (
-        f"{mac_name} BE5000 Presence"
+        "Galaxy-S25 BE5000"
     )
     assert hass.states.get(ap1_entity_id).attributes["friendly_name"] == (
-        f"{mac_name} W1700K Presence"
+        "Galaxy-S25 W1700K"
     )
     assert hass.states.get(global_entity_id).attributes["friendly_name"] == (
-        f"{mac_name} Global Presence"
+        "Galaxy-S25 Global"
     )
 
     secondary.update_client(parse_client(client("present")), sequence=6)
@@ -428,7 +425,7 @@ async def test_hostname_from_primary_observer_updates_all_ap_names(hass) -> None
         == mac_name
     )
     assert hass.states.get(ap2_entity_id).attributes["friendly_name"] == (
-        f"{mac_name} BE5000 Presence"
+        "Galaxy-S25 BE5000"
     )
 
     assert await hass.config_entries.async_unload(entry.entry_id)
