@@ -78,9 +78,8 @@ def _registered_client_ids(
 class OpenWrtClientTracker(BaseScannerEntity):
     """Represent one AP's observation or the global aggregate for a client."""
 
-    # Keep the full client-prefixed name visible in automation/entity pickers.
-    # With has_entity_name=True Home Assistant may show only the AP suffix.
-    _attr_has_entity_name = False
+    # Home Assistant combines the client device name with this AP/Global label.
+    _attr_has_entity_name = True
     _attr_should_poll = False
     _attr_source_type = SourceType.ROUTER
 
@@ -97,9 +96,9 @@ class OpenWrtClientTracker(BaseScannerEntity):
         self._attr_mac_address = self._mac
 
         self._base_name = (
-            "Global Presence"
+            "Global"
             if subentry_id is None
-            else f"{_observer_display_name(entry.runtime_data.observers[subentry_id])} Presence"
+            else _observer_display_name(entry.runtime_data.observers[subentry_id])
         )
         if subentry_id is None:
             self._unique_id = f"global_mac:{self._mac.lower()}"
@@ -111,30 +110,22 @@ class OpenWrtClientTracker(BaseScannerEntity):
         self._attr_name = self._entity_name()
 
     def _hostname(self) -> str | None:
-        """Use only the primary observer (W1700K) as DHCP naming authority."""
-        observers = self._entry.runtime_data.observers.values()
-        primary = next(
-            (
-                observer
-                for observer in observers
-                if "w1700k" in observer.subentry.title.casefold()
-            ),
-            None,
-        )
-        if primary is None:
-            primary = next(iter(self._entry.runtime_data.observers.values()), None)
-        if primary is None:
-            return None
-        client = primary.store.clients.get(self._client_id)
-        return client.hostname if client is not None else None
+        """Select the newest non-empty hostname reported by any observer."""
+        candidates = [
+            (observed_at, observer_id, value)
+            for observer_id, observer in self._entry.runtime_data.observers.items()
+            if (value := observer.store.metadata_values.get(self._client_id, {}).get("hostname"))
+            and (observed_at := observer.store.metadata_observed_at.get(self._client_id, {}).get("hostname"))
+        ]
+        return max(candidates)[2] if candidates else None
 
     def _device_name(self) -> str:
         """Use the DHCP hostname or fall back to the MAC address."""
         return self._hostname() or self._mac
 
     def _entity_name(self) -> str:
-        """Return a self-contained name that identifies the client and observer."""
-        return f"{self._device_name()} {self._base_name}"
+        """Return only the AP label or Global; HA prefixes the device name."""
+        return self._base_name
 
     @property
     def device_info(self) -> DeviceInfo:
@@ -189,27 +180,12 @@ class OpenWrtClientTracker(BaseScannerEntity):
             self.async_on_remove(
                 observer.store.subscribe_availability(self._async_write)
             )
-        self._async_set_registry_name()
-
-    @callback
-    def _async_set_registry_name(self) -> None:
-        """Pin the complete client/observer label as the registry display name.
-
-        Home Assistant 2026.10+ prefixes the device name to legacy entities
-        (``has_entity_name=False``). An explicit registry name is displayed
-        verbatim, which keeps automation selectors self-contained.
-        """
-        registry = er.async_get(self.hass)
-        entity = registry.async_get(self.entity_id)
-        name = self._entity_name()
-        if entity is not None and entity.name != name:
-            registry.async_update_entity(self.entity_id, name=name)
+        self._async_write()
 
     @callback
     def _async_write(self) -> None:
-        """Refresh names and state after a client metadata or presence event."""
+        """Refresh the device name and state after metadata or presence changes."""
         self._attr_name = self._entity_name()
-        self._async_set_registry_name()
         device_registry = dr.async_get(self.hass)
         device = device_registry.async_get_device(
             connections={(CONNECTION_NETWORK_MAC, self._mac)}
