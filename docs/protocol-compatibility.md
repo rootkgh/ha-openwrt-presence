@@ -80,19 +80,23 @@ v1 does not expose a DHCP lease renewal time.
 
 ## Global device tracker
 
-When multiple observer config entries are loaded, the integration creates one
-global device tracker per MAC address in addition to the observer-specific
-trackers. The global tracker reports `present` if any healthy observer sees
-the client as connected. It reports `absent` only when every configured
-observer is available and none reports the client as present. It reports
-`unknown` when at least one observer is healthy but another observer is
-unavailable or reports an unknown state. The entity itself is unavailable
-when no observer is healthy.
+When at least one loaded observer config entry opts in to new trackers,
+the integration creates one global device tracker per known MAC address in
+addition to the observer-specific trackers. Global tracker creation is gated
+by this opt-in; it is not restricted to configurations with multiple
+observers. The opt-in remains active while any global-tracker platform remains
+loaded, including during ownership transfer, and resets after all such
+platforms unload.
+
+The global tracker reports `present` if any healthy observer sees the client
+as connected. It reports `absent` only when every configured observer is
+available and none reports the client as present. It reports `unknown` when
+no observer confirms presence and at least one observer is unavailable or
+reports an unknown state. The entity itself is unavailable when no observer
+is healthy.
 
 Global tracker unique IDs are independent of the config entry currently
-hosting the entity. A single loaded observer platform is elected to create
-global entities; when that platform unloads, ownership is handed to another
+hosting the entity. A single eligible loaded observer platform owns global
+entities; when that platform unloads, ownership is handed to another eligible
 loaded observer platform. Existing observer-specific tracker unique IDs are
 unchanged.
-
-Global tracker entities follow the owning config entry's new-tracker opt-in setting.
