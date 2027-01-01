@@ -15,9 +15,11 @@ cloud service, companion phone app, or additional BLE hardware.
 > [!IMPORTANT]
 > **Hardware test status:** the complete router-to-Home Assistant path has
 > currently been live-tested only with a GL.iNet Flint 3 (`GL-BE9300`) running
-> GL.iNet firmware 4.9.0. Flint 2 and all other router/firmware combinations
-> remain unverified. A router-agent package being available for an OpenWrt
-> architecture does not mean that router's wireless stack has been tested.
+> GL.iNet firmware 4.9.0. The W1700K HW 2.1 and BE5000 multi-AP setup is still
+> undergoing integration testing and is not yet claimed as verified end to end.
+> Flint 2 and all other router/firmware combinations remain unverified. A
+> router-agent package being available for an OpenWrt architecture does not
+> mean that router's wireless stack has been tested.
 >
 > If you try it, please
 > [share your experience](https://github.com/rootkgh/ha-openwrt-presence/issues/new?template=compatibility.yml).
