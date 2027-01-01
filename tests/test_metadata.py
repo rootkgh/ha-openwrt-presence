@@ -117,7 +117,9 @@ def test_repeated_snapshot_refreshes_metadata_recency_and_notifies() -> None:
     assert writes == 1
 
 
-def test_source_tracker_prefers_its_own_metadata_when_both_sources_have_values() -> None:
+def test_source_tracker_prefers_its_own_metadata_when_both_sources_have_values() -> (
+    None
+):
     """AP-specific identity stays local while Global Presence uses newest data."""
     ap_one = make_store(
         generated_at="2026-07-23T12:05:00Z",
