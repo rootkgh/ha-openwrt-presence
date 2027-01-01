@@ -116,16 +116,16 @@ async def test_two_aps_create_one_client_device_and_three_trackers(hass) -> None
     ap1_tracker = OpenWrtClientTracker(entry, CLIENT_ID, "observer-one")
     ap2_tracker = OpenWrtClientTracker(entry, CLIENT_ID, "observer-two")
     global_tracker = OpenWrtClientTracker(entry, CLIENT_ID, None)
-    assert ap1_tracker.name == "Galaxy-S24 W1700K Presence"
-    assert ap2_tracker.name == "Galaxy-S24 BE5000 Presence"
-    assert global_tracker.name == "Galaxy-S24 Global Presence"
+    assert ap1_tracker.name == "Galaxy-S24 W1700K"
+    assert ap2_tracker.name == "Galaxy-S24 BE5000"
+    assert global_tracker.name == "Galaxy-S24 Global"
 
     trackers = hass.states.async_all("device_tracker")
     assert len(trackers) == 3
     states_by_name = {item.attributes["friendly_name"]: item.state for item in trackers}
-    assert states_by_name["Galaxy-S24 W1700K Presence"] != STATE_HOME
-    assert states_by_name["Galaxy-S24 BE5000 Presence"] == STATE_HOME
-    assert states_by_name["Galaxy-S24 Global Presence"] == STATE_HOME
+    assert states_by_name["Galaxy-S24 W1700K"] != STATE_HOME
+    assert states_by_name["Galaxy-S24 BE5000"] == STATE_HOME
+    assert states_by_name["Galaxy-S24 Global"] == STATE_HOME
 
     device = dr.async_get(hass).async_get_device(
         connections={(dr.CONNECTION_NETWORK_MAC, "02:00:00:00:00:01")}
@@ -155,8 +155,8 @@ async def test_two_aps_create_one_client_device_and_three_trackers(hass) -> None
     )
     global_state = hass.states.get(global_registry_entry.entity_id)
     assert global_state is not None
-    assert "Galaxy-S24 Global Presence" == global_state.attributes["friendly_name"]
-    assert global_registry_entry.name == "Galaxy-S24 Global Presence"
+    assert "Galaxy-S24 Global" == global_state.attributes["friendly_name"]
+    assert global_registry_entry.name == "Galaxy-S24 Global"
 
     source_names = {
         hass.states.get(item.entity_id).attributes["friendly_name"]
@@ -164,14 +164,14 @@ async def test_two_aps_create_one_client_device_and_three_trackers(hass) -> None
         if not item.unique_id.startswith("global_mac:")
     }
     assert source_names == {
-        "Galaxy-S24 W1700K Presence",
-        "Galaxy-S24 BE5000 Presence",
+        "Galaxy-S24 W1700K",
+        "Galaxy-S24 BE5000",
     }
     assert {
         item.name for item in entities if not item.unique_id.startswith("global_mac:")
     } == {
-        "Galaxy-S24 W1700K Presence",
-        "Galaxy-S24 BE5000 Presence",
+        "Galaxy-S24 W1700K",
+        "Galaxy-S24 BE5000",
     }
 
     assert await hass.config_entries.async_unload(entry.entry_id)
@@ -301,7 +301,7 @@ async def test_zeroconf_service_name_is_shortened_in_tracker(hass) -> None:
     state = hass.states.get(entity_id)
     assert state is not None
     assert state.attributes["friendly_name"] == (
-        "02:00:00:00:00:01 AP 8a557fd2 Presence"
+        "02:00:00:00:00:01 AP 8a557fd2"
     )
     assert await hass.config_entries.async_unload(entry.entry_id)
 
@@ -359,12 +359,12 @@ async def test_hostname_from_primary_observer_updates_all_ap_names(hass) -> None
     assert ap2_entity_id is not None
     ap2_state = hass.states.get(ap2_entity_id)
     assert ap2_state is not None
-    assert ap2_state.attributes["friendly_name"] == "Galaxy-S24 BE5000 Presence"
+    assert ap2_state.attributes["friendly_name"] == "Galaxy-S24 BE5000"
     assert hass.states.get(ap1_entity_id).attributes["friendly_name"] == (
-        "Galaxy-S24 W1700K Presence"
+        "Galaxy-S24 W1700K"
     )
     assert hass.states.get(global_entity_id).attributes["friendly_name"] == (
-        "Galaxy-S24 Global Presence"
+        "Galaxy-S24 Global"
     )
 
     device = dr.async_get(hass).async_get_device(
@@ -387,17 +387,17 @@ async def test_hostname_from_primary_observer_updates_all_ap_names(hass) -> None
         == "Galaxy-S25"
     )
     assert hass.states.get(ap2_entity_id).attributes["friendly_name"] == (
-        "Galaxy-S25 BE5000 Presence"
+        "Galaxy-S25 BE5000"
     )
     assert hass.states.get(ap1_entity_id).attributes["friendly_name"] == (
-        "Galaxy-S25 W1700K Presence"
+        "Galaxy-S25 W1700K"
     )
     assert hass.states.get(global_entity_id).attributes["friendly_name"] == (
-        "Galaxy-S25 Global Presence"
+        "Galaxy-S25 Global"
     )
-    assert registry.async_get(global_entity_id).name == "Galaxy-S25 Global Presence"
-    assert registry.async_get(ap1_entity_id).name == "Galaxy-S25 W1700K Presence"
-    assert registry.async_get(ap2_entity_id).name == "Galaxy-S25 BE5000 Presence"
+    assert registry.async_get(global_entity_id).name == "Galaxy-S25 Global"
+    assert registry.async_get(ap1_entity_id).name == "Galaxy-S25 W1700K"
+    assert registry.async_get(ap2_entity_id).name == "Galaxy-S25 BE5000"
 
     primary.update_client(parse_client(client("present")), sequence=7)
     await hass.async_block_till_done()
