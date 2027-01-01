@@ -60,7 +60,7 @@ class PresenceCoordinator:
 
     @property
     def global_enabled(self) -> bool:
-        """Return whether any observer has opted into new Global trackers."""
+        """Return whether any observer enables new trackers by default."""
         return self._global_enabled
 
     @property
