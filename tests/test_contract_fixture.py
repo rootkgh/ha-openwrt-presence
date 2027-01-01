@@ -32,6 +32,8 @@ def test_agent_contract_fixture_is_consumable() -> None:
     } == {"ubus", "wired-arp"}
     events = [parse_event(item) for item in raw["events"]]
     assert snapshot.sequence == 4
+    assert snapshot.clients[0].hostname == "fixture-phone"
+    assert snapshot.clients[0].ip_address == "192.0.2.10"
     assert [event.type for event in events] == [
         "stream.hello",
         "state.snapshot",
