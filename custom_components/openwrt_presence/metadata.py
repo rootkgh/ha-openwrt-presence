@@ -47,10 +47,10 @@ def select_client_metadata(
                 selected[field] = (value, observer_id, timestamp)
 
     if preferred_observer is not None:
-        store = coordinator.observers.get(preferred_observer)
-        if store is not None:
-            values = store.metadata_values.get(client_id, {})
-            observed = store.metadata_observed_at.get(client_id, {})
+        preferred_store = coordinator.observers.get(preferred_observer)
+        if preferred_store is not None:
+            values = preferred_store.metadata_values.get(client_id, {})
+            observed = preferred_store.metadata_observed_at.get(client_id, {})
             for field in ("hostname", "ip_address"):
                 value = values.get(field)
                 timestamp = observed.get(field)
