@@ -108,7 +108,7 @@ def _string(value: Any, label: str, *, maximum: int = MAX_STRING_LENGTH) -> str:
 def _datetime(value: Any, label: str) -> datetime:
     text = _string(value, label, maximum=64)
     try:
-        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+        parsed = datetime.fromisoformat(text)
     except ValueError as err:
         raise ProtocolError(f"{label} must be an RFC 3339 timestamp") from err
     if parsed.tzinfo is None:
