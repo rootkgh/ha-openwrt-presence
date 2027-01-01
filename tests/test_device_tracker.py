@@ -15,7 +15,10 @@ from custom_components.openwrt_presence.const import (
     CONF_VERIFY_SSL,
     DOMAIN,
 )
-from custom_components.openwrt_presence.device_tracker import OpenWrtClientTracker
+from custom_components.openwrt_presence.device_tracker import (
+    OpenWrtClientTracker,
+    OpenWrtGlobalClientTracker,
+)
 from custom_components.openwrt_presence.presence import PresenceCoordinator
 from custom_components.openwrt_presence.models import (
     parse_client,
@@ -124,6 +127,10 @@ async def test_entity_names_follow_hostname_and_observer(hass) -> None:
 
     assert tracker.name == "Observer · phone"
     assert tracker.device_info["name"] == "phone"
+    global_tracker = OpenWrtGlobalClientTracker(
+        coordinator, CLIENT_ID, enabled_default=False
+    )
+    assert global_tracker.name == "Global · phone"
 
 
 async def test_disabled_by_default(hass) -> None:
@@ -181,6 +188,10 @@ async def test_config_entry_creates_push_tracker_and_unloads(hass) -> None:
     assert global_entity_id is not None
     assert hass.states.get(entity_id).state == STATE_HOME
     assert hass.states.get(global_entity_id).state == STATE_HOME
+    first_entity = er.async_get(hass).async_get(entity_id)
+    global_entry = er.async_get(hass).async_get(global_entity_id)
+    assert first_entity is not None
+    assert global_entry is not None
     assert hass.states.get(global_entity_id).name == "Global · 02:00:00:00:00:01"
     assert hass.states.get(entity_id).name == "Observer · 02:00:00:00:00:01"
     device = dr.async_get(hass).async_get_device(
