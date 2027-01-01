@@ -24,8 +24,8 @@ from .const import (
     PLATFORMS,
 )
 from .manager import ConnectionManager
-from .presence import PresenceCoordinator
 from .models import ProtocolError, UnsupportedObserverError
+from .presence import PresenceCoordinator
 from .runtime import OpenWrtPresenceRuntimeData
 from .store import ObserverStore
 
