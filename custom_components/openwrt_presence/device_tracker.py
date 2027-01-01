@@ -58,9 +58,7 @@ async def async_setup_entry(
                     OpenWrtGlobalClientTracker(
                         coordinator,
                         client_id,
-                        enabled_default=bool(
-                            entry.options.get(CONF_ENABLE_NEW_TRACKERS, False)
-                        ),
+                        enabled_default=coordinator.global_enabled,
                     )
                 ]
             )
