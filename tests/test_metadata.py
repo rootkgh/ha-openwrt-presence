@@ -86,3 +86,32 @@ def test_empty_source_metadata_does_not_erase_previous_value() -> None:
 
     assert metadata.hostname == "Known-Name"
     assert metadata.ip_address == "192.0.2.10"
+
+
+
+def test_repeated_snapshot_refreshes_metadata_recency_and_notifies() -> None:
+    """A later snapshot refreshes recency even when the value is unchanged."""
+    store = make_store(
+        generated_at="2026-07-23T12:00:00Z",
+        hostname="Stable-Name",
+        ip_address="192.0.2.10",
+    )
+    writes = 0
+
+    def write() -> None:
+        nonlocal writes
+        writes += 1
+
+    store.subscribe_client(CLIENT_ID, write)
+    raw_client = client()
+    raw_client["hostname"] = "Stable-Name"
+    raw_client["ip_address"] = "192.0.2.10"
+    raw_snapshot = snapshot(clients=[raw_client])
+    raw_snapshot["generated_at"] = "2026-07-23T12:10:00Z"
+
+    store.apply_snapshot(parse_snapshot(raw_snapshot), available=True)
+
+    metadata = select_client_metadata({"ap-one": store}, CLIENT_ID)
+    assert metadata.hostname_observed_at is not None
+    assert metadata.hostname_observed_at.isoformat() == "2026-07-23T12:10:00+00:00"
+    assert writes == 1
