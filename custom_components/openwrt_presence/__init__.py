@@ -32,6 +32,13 @@ from .store import ObserverStore
 type OpenWrtPresenceConfigEntry = ConfigEntry[OpenWrtPresenceRuntimeData]
 
 
+async def async_reload_entry(
+    hass: HomeAssistant, entry: OpenWrtPresenceConfigEntry
+) -> None:
+    """Reload after observer settings or its display name change."""
+    await hass.config_entries.async_reload(entry.entry_id)
+
+
 async def async_setup_entry(
     hass: HomeAssistant, entry: OpenWrtPresenceConfigEntry
 ) -> bool:
@@ -83,6 +90,7 @@ async def async_setup_entry(
         store=store,
         info=info,
     )
+    entry.async_on_unload(entry.add_update_listener(async_reload_entry))
     dr.async_get(hass).async_get_or_create(
         config_entry_id=entry.entry_id,
         identifiers={(DOMAIN, info.agent_id)},
