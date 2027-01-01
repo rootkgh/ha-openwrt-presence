@@ -104,13 +104,12 @@ async def test_two_aps_create_one_client_device_and_three_trackers(hass) -> None
             sequence=5,
         )
     await hass.async_block_till_done()
-    # Observer insertion order must not let AP2 override W1700K DHCP metadata.
+    # Client naming is independent of observer insertion order.
     entry.runtime_data.observers = dict(
         reversed(list(entry.runtime_data.observers.items()))
     )
 
-    # The entity's own name must contain the client prefix; relying on
-    # Home Assistant's device-name prefix hides it in automation pickers.
+    # Each entity contributes only its AP or Global label; HA adds the device name.
     from custom_components.openwrt_presence.device_tracker import OpenWrtClientTracker
 
     ap1_tracker = OpenWrtClientTracker(entry, CLIENT_ID, "observer-one")
@@ -163,7 +162,7 @@ async def test_two_aps_create_one_client_device_and_three_trackers(hass) -> None
         for item in entities
         if not item.unique_id.startswith("global_mac:")
     }
-    assert source_names == {"W1700K", "BE5000"}
+    assert source_names == {"Galaxy-S24 W1700K", "Galaxy-S24 BE5000"}
     assert {
         item.name for item in entities if not item.unique_id.startswith("global_mac:")
     } == {
