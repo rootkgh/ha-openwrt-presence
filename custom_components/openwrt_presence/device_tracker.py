@@ -215,7 +215,10 @@ class OpenWrtClientTracker(BaseScannerEntity):
         if (
             registry_entry is not None
             and registry_entry.name is not None
-            and registry_entry.name.endswith(f" {self._base_name}")
+            and registry_entry.name.endswith(" Presence")
+            and registry_entry.name.startswith(
+                (f"{self._device_name()} ", f"{self._mac} ")
+            )
         ):
             entity_registry.async_update_entity(self.entity_id, name=None)
         self.async_write_ha_state()
