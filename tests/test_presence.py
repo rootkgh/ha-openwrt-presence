@@ -102,6 +102,7 @@ def test_global_platform_ownership_transfers_on_unload() -> None:
 
     coordinator.unregister_global_platform("entry-1")
 
+    assert coordinator.global_enabled is True
     assert first == [CLIENT_ID]
     assert second == [CLIENT_ID]
 
