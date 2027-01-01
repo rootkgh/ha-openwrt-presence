@@ -9,7 +9,7 @@ license = "Apache-2.0"
 requires-python = ">=3.13"
 
 [project.urls]
-Homepage = "https://github.com/theoabw/ha-openwrt-presence"
+Homepage = "https://github.com/rootkgh/ha-openwrt-presence"
 Issues = "https://github.com/theoabw/ha-openwrt-presence/issues"
 Repository = "https://github.com/theoabw/ha-openwrt-presence"
 
