@@ -25,6 +25,7 @@ class PresenceCoordinator:
 
     def __init__(self) -> None:
         self._observers: dict[str, _Observer] = {}
+        self._known_client_ids: set[str] = set()
         self._listeners: set[Listener] = set()
         self._global_platforms: dict[str, AddGlobalClient] = {}
         self._global_owner: str | None = None
@@ -45,6 +46,11 @@ class PresenceCoordinator:
             for observer in self._observers.values()
             for client_id in observer.store.clients
         }
+
+    @property
+    def known_client_ids(self) -> set[str]:
+        """Return all MACs seen during this coordinator lifetime."""
+        return set(self._known_client_ids)
 
     @property
     def available(self) -> bool:
@@ -70,6 +76,7 @@ class PresenceCoordinator:
                 )
             )
         self._observers[observer_id] = observer
+        self._known_client_ids.update(store.clients)
         self._notify_all()
 
     def unregister(self, observer_id: str) -> None:
@@ -89,7 +96,7 @@ class PresenceCoordinator:
         self._global_platforms[platform_id] = add_client
         if self._global_owner is None:
             self._global_owner = platform_id
-            for client_id in sorted(self.client_ids):
+            for client_id in sorted(self.known_client_ids):
                 add_client(client_id)
 
         def unsubscribe() -> None:
@@ -150,9 +157,8 @@ class PresenceCoordinator:
                     client_id, lambda client_id=client_id: self._notify(client_id)
                 )
             )
-        self._notify(client_id)
-
     def _notify(self, client_id: str) -> None:
+        self._known_client_ids.add(client_id)
         for listener in tuple(self._listeners):
             listener(client_id)
         if self._global_owner is not None:
