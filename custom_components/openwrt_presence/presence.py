@@ -28,6 +28,7 @@ class PresenceCoordinator:
         self._known_client_ids: set[str] = set()
         self._listeners: set[Listener] = set()
         self._global_platforms: dict[str, AddGlobalClient] = {}
+        self._global_platform_enabled: dict[str, bool] = {}
         self._global_owner: str | None = None
 
     @property
@@ -93,11 +94,12 @@ class PresenceCoordinator:
         self._notify_all()
 
     def register_global_platform(
-        self, platform_id: str, add_client: AddGlobalClient
+        self, platform_id: str, add_client: AddGlobalClient, *, enabled: bool
     ) -> Callable[[], None]:
         """Elect one loaded config-entry platform to host global trackers."""
         self._global_platforms[platform_id] = add_client
-        if self._global_owner is None:
+        self._global_platform_enabled[platform_id] = enabled
+        if self._global_owner is None and enabled:
             self._global_owner = platform_id
             for client_id in sorted(self.known_client_ids):
                 add_client(client_id)
@@ -110,9 +112,17 @@ class PresenceCoordinator:
     def unregister_global_platform(self, platform_id: str) -> None:
         """Transfer global entity ownership when its config-entry platform unloads."""
         self._global_platforms.pop(platform_id, None)
+        self._global_platform_enabled.pop(platform_id, None)
         if self._global_owner != platform_id:
             return
-        self._global_owner = next(iter(self._global_platforms), None)
+        enabled_owners = [
+            candidate
+            for candidate, is_enabled in self._global_platform_enabled.items()
+            if is_enabled
+        ]
+        self._global_owner = next(
+            iter(enabled_owners or self._global_platforms), None
+        )
         callback = (
             self._global_platforms.get(self._global_owner)
             if self._global_owner is not None
