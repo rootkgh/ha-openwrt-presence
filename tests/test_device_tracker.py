@@ -279,6 +279,23 @@ async def test_global_tracker_is_unique_and_transfers_with_owner(hass) -> None:
     assert len(hass.states.async_all("device_tracker")) == 3
     assert hass.states.get(global_entity_id).state == STATE_HOME
 
+    first_entity_id = registry.async_get_entity_id(
+        "device_tracker", DOMAIN, f"{AGENT_ID}_{CLIENT_ID}"
+    )
+    second_entity_id = registry.async_get_entity_id(
+        "device_tracker", DOMAIN, f"{second_agent_id}_{CLIENT_ID}"
+    )
+    first_entity = registry.async_get(first_entity_id) if first_entity_id else None
+    second_entity = registry.async_get(second_entity_id) if second_entity_id else None
+    global_entity = registry.async_get(global_entity_id)
+    assert first_entity is not None
+    assert second_entity is not None
+    assert global_entity is not None
+    assert first_entity.device_id == second_entity.device_id == global_entity.device_id
+    assert hass.states.get(first_entity_id).name == "AP1 · 02:00:00:00:00:01"
+    assert hass.states.get(second_entity_id).name == "AP2 · 02:00:00:00:00:01"
+    assert hass.states.get(global_entity_id).name == "Global · 02:00:00:00:00:01"
+
     assert await hass.config_entries.async_unload(first.entry_id)
     await hass.async_block_till_done()
 
