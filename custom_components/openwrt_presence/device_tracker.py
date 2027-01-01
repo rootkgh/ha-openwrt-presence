@@ -127,6 +127,7 @@ class OpenWrtClientTracker(BaseScannerEntity):
             )
         ]
         return max(candidates)[2] if candidates else None
+
     def _hostname(self) -> str | None:
         """Select the newest non-empty hostname reported by any observer."""
         return self._latest_metadata("hostname")
