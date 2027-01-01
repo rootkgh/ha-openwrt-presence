@@ -10,6 +10,9 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import OpenWrtPresenceConfigEntry
 from .config_flow import CONF_ENABLE_NEW_TRACKERS
+from .const import DOMAIN
+from .metadata import ClientMetadata, select_client_metadata
+from .presence import PresenceCoordinator
 from .store import ObserverStore
 
 PARALLEL_UPDATES = 0
@@ -39,6 +42,33 @@ async def async_setup_entry(
 
     entry.async_on_unload(store.subscribe_new_clients(async_client_added))
 
+    coordinator = hass.data.get(DOMAIN, {}).get("presence_coordinator")
+    if isinstance(coordinator, PresenceCoordinator):
+        coordinator.remember_client_ids(_registered_global_client_ids(hass))
+        coordinator.remember_client_ids(_registered_client_ids(hass, entry))
+        global_known: set[str] = set()
+
+        @callback
+        def async_global_client_added(client_id: str) -> None:
+            if client_id in global_known:
+                return
+            global_known.add(client_id)
+            async_add_entities(
+                [
+                    OpenWrtGlobalClientTracker(
+                        coordinator,
+                        client_id,
+                        enabled_default=coordinator.global_enabled,
+                    )
+                ]
+            )
+
+        coordinator.register_global_platform(
+            entry.entry_id,
+            async_global_client_added,
+            enabled=bool(entry.options.get(CONF_ENABLE_NEW_TRACKERS, False)),
+        )
+
 
 @callback
 def _registered_client_ids(
@@ -54,6 +84,20 @@ def _registered_client_ids(
         and registry_entry.platform == "openwrt_presence"
         and registry_entry.config_entry_id == entry.entry_id
         and registry_entry.unique_id.startswith(unique_id_prefix)
+    }
+
+
+@callback
+def _registered_global_client_ids(hass: HomeAssistant) -> set[str]:
+    """Return global MAC identities retained in the entity registry."""
+    registry = er.async_get(hass)
+    prefix = "global_mac:"
+    return {
+        registry_entry.unique_id.removeprefix("global_")
+        for registry_entry in registry.entities.values()
+        if registry_entry.domain == "device_tracker"
+        and registry_entry.platform == "openwrt_presence"
+        and registry_entry.unique_id.startswith(prefix)
     }
 
 
@@ -114,9 +158,42 @@ class OpenWrtClientTracker(ScannerEntity):
         and expect integrations to attach trackers to a device, so the entity
         carries no name of its own and takes the device name.
         """
+        metadata = self._metadata()
         return DeviceInfo(
             connections={(CONNECTION_NETWORK_MAC, self._mac)},
-            name=f"Client {self._mac}",
+            name=metadata.hostname or f"Client {self._mac}",
+        )
+
+    @property
+    def extra_state_attributes(self) -> dict[str, str | None]:
+        """Expose selected identity metadata and its provenance."""
+        metadata = self._metadata()
+        return {
+            "hostname": metadata.hostname,
+            "ip_address": metadata.ip_address,
+            "hostname_source": metadata.hostname_source,
+            "ip_address_source": metadata.ip_address_source,
+            "hostname_observed_at": (
+                metadata.hostname_observed_at.isoformat()
+                if metadata.hostname_observed_at
+                else None
+            ),
+            "ip_address_observed_at": (
+                metadata.ip_address_observed_at.isoformat()
+                if metadata.ip_address_observed_at
+                else None
+            ),
+        }
+
+    def _metadata(self) -> ClientMetadata:
+        """Select local metadata first, falling back to other observers."""
+        coordinator = self.hass.data.get(DOMAIN, {}).get("presence_coordinator")
+        if not isinstance(coordinator, PresenceCoordinator):
+            return select_client_metadata(PresenceCoordinator(), self._client_id)
+        return select_client_metadata(
+            coordinator,
+            self._client_id,
+            preferred_observer=self._entry.runtime_data.info.agent_id,
         )
 
     @property
@@ -151,6 +228,103 @@ class OpenWrtClientTracker(ScannerEntity):
             self._store.subscribe_client(self._client_id, self._async_write)
         )
         self.async_on_remove(self._store.subscribe_availability(self._async_write))
+        coordinator = self.hass.data.get(DOMAIN, {}).get("presence_coordinator")
+        if isinstance(coordinator, PresenceCoordinator):
+
+            @callback
+            def coordinator_changed(client_id: str) -> None:
+                if client_id == self._client_id:
+                    self._async_write()
+
+            self.async_on_remove(coordinator.subscribe(coordinator_changed))
+
+    @callback
+    def _async_write(self) -> None:
+        self.async_write_ha_state()
+
+
+class OpenWrtGlobalClientTracker(ScannerEntity):
+    """One MAC-based tracker representing presence across all configured APs."""
+
+    _attr_has_entity_name = True
+    _attr_name = "Global"
+    _attr_should_poll = False
+
+    def __init__(
+        self,
+        coordinator: PresenceCoordinator,
+        client_id: str,
+        *,
+        enabled_default: bool,
+    ) -> None:
+        self._coordinator = coordinator
+        self._client_id = client_id
+        self._attr_entity_registry_enabled_default = enabled_default
+        self._mac = client_id.removeprefix("mac:").upper()
+        self._attr_mac_address = self._mac
+
+    @property
+    def unique_id(self) -> str:
+        """Keep one stable global identity per MAC, independent of AP ownership."""
+        return f"global_{self._client_id}"
+
+    @property  # type: ignore[misc]
+    def device_info(self) -> DeviceInfo:
+        """Attach the global tracker to the same MAC-based device."""
+        metadata = self._metadata()
+        return DeviceInfo(
+            connections={(CONNECTION_NETWORK_MAC, self._mac)},
+            name=metadata.hostname or f"Client {self._mac}",
+        )
+
+    @property
+    def available(self) -> bool:
+        """Remain available while at least one observer is healthy."""
+        return self._coordinator.available
+
+    @property
+    def is_connected(self) -> bool | None:
+        """Expose the aggregate multi-AP presence state."""
+        state = self._coordinator.state(self._client_id)
+        if state == "unknown":
+            return None
+        return state == "present"
+
+    @property
+    def extra_state_attributes(self) -> dict[str, str | None]:
+        """Expose merged identity values and their sources."""
+        metadata = self._metadata()
+        return {
+            "hostname": metadata.hostname,
+            "ip_address": metadata.ip_address,
+            "hostname_source": metadata.hostname_source,
+            "ip_address_source": metadata.ip_address_source,
+            "hostname_observed_at": (
+                metadata.hostname_observed_at.isoformat()
+                if metadata.hostname_observed_at
+                else None
+            ),
+            "ip_address_observed_at": (
+                metadata.ip_address_observed_at.isoformat()
+                if metadata.ip_address_observed_at
+                else None
+            ),
+        }
+
+    def _metadata(self) -> ClientMetadata:
+        """Select the newest non-empty metadata across all APs."""
+        return select_client_metadata(self._coordinator, self._client_id)
+
+    async def async_added_to_hass(self) -> None:
+        """Subscribe to aggregate changes for this MAC."""
+        await super().async_added_to_hass()
+
+        @callback
+        def coordinator_changed(client_id: str) -> None:
+            if client_id == self._client_id:
+                self._async_write()
+
+        self.async_on_remove(self._coordinator.subscribe(coordinator_changed))
 
     @callback
     def _async_write(self) -> None:

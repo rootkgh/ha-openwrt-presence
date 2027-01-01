@@ -15,12 +15,14 @@ cloud service, companion phone app, or additional BLE hardware.
 > [!IMPORTANT]
 > **Hardware test status:** the complete router-to-Home Assistant path has
 > currently been live-tested only with a GL.iNet Flint 3 (`GL-BE9300`) running
-> GL.iNet firmware 4.9.0. Flint 2 and all other router/firmware combinations
-> remain unverified. A router-agent package being available for an OpenWrt
-> architecture does not mean that router's wireless stack has been tested.
+> GL.iNet firmware 4.9.0. The W1700K HW 2.1 and BE5000 multi-AP setup is still
+> undergoing integration testing and is not yet claimed as verified end to end.
+> Flint 2 and all other router/firmware combinations remain unverified. A
+> router-agent package being available for an OpenWrt architecture does not
+> mean that router's wireless stack has been tested.
 >
 > If you try it, please
-> [share your experience](https://github.com/theoabw/ha-openwrt-presence/issues/new?template=compatibility.yml).
+> [share your experience](https://github.com/rootkgh/ha-openwrt-presence/issues/new?template=compatibility.yml).
 > Successful, partial, and unsuccessful results from real systems are all
 > valuable.
 
@@ -31,7 +33,7 @@ cloud service, companion phone app, or additional BLE hardware.
 > under 13 ms. These numbers measure propagation after the observer publishes
 > an authoritative event, not the phone or access point's radio-detection time.
 > See the
-> [reproducible methodology and results](https://github.com/theoabw/openwrt-presence-agent/blob/main/docs/performance.md).
+> [reproducible methodology and results](https://github.com/rootkgh/openwrt-presence/blob/main/docs/performance.md).
 
 ## Why OpenWrt Presence?
 
@@ -42,8 +44,10 @@ cloud service, companion phone app, or additional BLE hardware.
   discovered BSS.
 - **Failure-safe:** lost transport or stream integrity becomes `unavailable`,
   never a fabricated departure.
-- **Source-specific:** multiple observers can report the same client without
-  silently merging their evidence.
+- **Multi-AP aggregation:** AP-specific trackers remain available, while an
+  optional Global tracker combines presence across configured observers.
+- **Metadata-aware:** non-empty hostname and IP metadata are merged per field,
+  with the source and observation time exposed for troubleshooting.
 - **Recorder-conscious:** new trackers are disabled until explicitly enabled.
 
 ### How it compares
@@ -75,10 +79,12 @@ flowchart LR
 ```
 
 The router-side
-[`openwrt-presence-agent`](https://github.com/theoabw/openwrt-presence-agent)
-normalizes client state behind a bounded, read-only API. This integration maps
-that state literally and adds no departure delay, polling coordinator, or
-cross-observer presence policy.
+[`openwrt-presence-agent`](https://github.com/rootkgh/openwrt-presence)
+normalizes client state behind a bounded, read-only API. Each configured AP
+remains an independent observer. This integration preserves AP-specific
+trackers and can additionally expose one Global tracker per MAC, aggregating
+presence across all configured observers without treating DHCP metadata alone
+as evidence of Wi-Fi presence.
 
 ## What can you build with it?
 
@@ -90,7 +96,7 @@ cross-observer presence policy.
 
 The integration targets Home Assistant 2026.7 and later and version 1 of the API
 implemented by the sibling
-[`openwrt-presence-agent`](https://github.com/theoabw/openwrt-presence-agent).
+[`openwrt-presence-agent`](https://github.com/rootkgh/openwrt-presence).
 Compatibility is defined by protocol behavior rather than an obsolete source
 commit; see the [compatibility table](docs/protocol-compatibility.md).
 
@@ -103,7 +109,9 @@ commit; see the [compatibility table](docs/protocol-compatibility.md).
   integration-side debounce;
 - recovers stream integrity from a new authoritative snapshot;
 - creates stable, source-specific client trackers that are disabled by default;
-  and
+- optionally creates one MAC-based Global tracker across all configured APs;
+- merges non-empty hostname and IP metadata independently across observers,
+  retaining source and observation timestamps; and
 - supports reauthentication, reconfiguration, options, and clean unload.
 
 ## Installation
@@ -116,7 +124,7 @@ Install it from HACS:
 
 The integration is in the HACS default store, so there is no custom repository
 to add. If it does not appear, refresh the repository information in HACS. You
-can also add `https://github.com/theoabw/ha-openwrt-presence` as a custom
+can also add `https://github.com/rootkgh/ha-openwrt-presence` as a custom
 repository with category **Integration**.
 
 For manual installation, copy `custom_components/openwrt_presence` into
@@ -143,9 +151,11 @@ entity-registry entry, but new trackers are disabled by default:
 2. Filter by the **OpenWrt Presence** integration.
 3. Select the client trackers you want and enable them.
 
-Home Assistant identifies these entities by both the stable observer ID and
-client ID. Two observers reporting the same MAC address therefore retain
-separate source tracker entities.
+Home Assistant retains separate AP-specific trackers for each observer and
+client. When Global tracking is enabled in at least one observer's options,
+one additional Global tracker represents the combined Wi-Fi presence for that
+MAC across all configured APs. Global entity ownership transfers between
+loaded observer entries if its current owner unloads.
 
 Home Assistant 2026.7 supports associating a connection tracker with a zone in
 the entity's settings. The default associated zone is Home.
@@ -199,10 +209,18 @@ State is intentionally literal and immediate:
 | `unknown` | `unknown` |
 | Observer connection or stream integrity lost | `unavailable` |
 
-There is no departure delay, polling interval, integration debounce, or
-multi-observer aggregation. A valid presence-changing WebSocket event updates
-the affected entity directly. Use a Home Assistant automation trigger with
-`for:` if a particular action needs confirmation time.
+There is no departure delay, polling interval, or integration debounce. A
+valid presence-changing WebSocket event updates the affected AP-specific
+tracker directly. The optional Global tracker is present if any available AP
+reports the client present; it is absent only when all available observers
+report no presence, and becomes unknown when no AP reports presence and at
+least one observer cannot provide authoritative state. Use a Home Assistant
+automation trigger with `for:` if a particular action needs confirmation time.
+
+Hostname and IP metadata are merged independently from non-empty observations.
+A missing or empty value from one AP does not erase a valid value reported by
+another AP. Global metadata uses the newest available observation per field;
+AP-specific trackers prefer their own AP's value and fall back to another AP.
 
 After a reconnect, sequence gap, epoch change, malformed state event, or unknown
 state-changing event, trackers remain unavailable until the integration accepts
@@ -255,7 +273,7 @@ Contributions are welcome. Particularly useful contributions include:
   is ready.
 
 Real-world experience is valuable even when nothing went wrong. The short
-[installation and compatibility report](https://github.com/theoabw/ha-openwrt-presence/issues/new?template=compatibility.yml)
+[installation and compatibility report](https://github.com/rootkgh/ha-openwrt-presence/issues/new?template=compatibility.yml)
 accepts successful, partial, and unsuccessful results; a brief note about what
 you tried is enough.
 

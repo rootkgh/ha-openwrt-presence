@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 import re
 from dataclasses import dataclass
 from datetime import datetime
@@ -62,6 +63,8 @@ class Client:
     connections: tuple[Connection, ...]
     first_seen_at: datetime
     last_seen_at: datetime
+    hostname: str | None = None
+    ip_address: str | None = None
 
     @property
     def mac_address(self) -> str:
@@ -173,12 +176,28 @@ def parse_client(value: Any) -> Client:
         or len(connections) > MAX_CONNECTIONS_PER_CLIENT
     ):
         raise ProtocolError("client connections must be a bounded list")
+    hostname = raw.get("hostname")
+    if hostname is not None and not isinstance(hostname, str):
+        raise ProtocolError("client hostname must be a string or null")
+    if hostname is not None and len(hostname) > 253:
+        raise ProtocolError("client hostname is too long")
+    ip_address = raw.get("ip_address")
+    if ip_address is not None:
+        if not isinstance(ip_address, str):
+            raise ProtocolError("client ip_address must be a string or null")
+        if ip_address:
+            try:
+                ip_address = str(ipaddress.ip_address(ip_address))
+            except ValueError as err:
+                raise ProtocolError("client ip_address is invalid") from err
     return Client(
         id=client_id,
         state=state,
         connections=tuple(parse_connection(item) for item in connections),
         first_seen_at=_datetime(raw.get("first_seen_at"), "first_seen_at"),
         last_seen_at=_datetime(raw.get("last_seen_at"), "last_seen_at"),
+        hostname=hostname or None,
+        ip_address=ip_address or None,
     )
 
 

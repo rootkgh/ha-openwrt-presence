@@ -12,7 +12,7 @@ artifact provenance attestation.
 Before tagging:
 
 1. choose the release version and create a signed annotated SemVer tag from
-   `main`;
+   `baseline/original-upstream-main`;
 2. run all checks documented in `CONTRIBUTING.md`;
 3. install the candidate on a supported Home Assistant version;
 4. verify initial state, push updates, reconnect, reauthentication, reload, and

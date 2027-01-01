@@ -9,6 +9,7 @@ from collections.abc import Awaitable, Callable
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
 
 from .api import ObserverAuthError, ObserverClient, ObserverError
 from .const import PROTOCOL_VERSION
@@ -140,7 +141,9 @@ class ConnectionManager:
                     or snapshot.sequence != event.sequence
                 ):
                     raise IntegrityError("snapshot envelope does not match payload")
-                self._store.apply_snapshot(snapshot, available=True)
+                self._store.apply_snapshot(
+                    snapshot, available=True, observed_at=dt_util.utcnow()
+                )
                 self._stream_generation += 1
                 if self._ready is not None and not self._ready.done():
                     self._ready.set_result(None)
@@ -186,7 +189,9 @@ class ConnectionManager:
 
         if event.type in _CLIENT_EVENTS:
             client = parse_client(event.data)
-            self._store.update_client(client, event.sequence)
+            self._store.update_client(
+                client, event.sequence, observed_at=dt_util.utcnow()
+            )
             return
         if event.type == "client.removed":
             client = parse_client(event.data)
