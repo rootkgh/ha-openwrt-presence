@@ -16,6 +16,7 @@ from custom_components.openwrt_presence.const import (
     DOMAIN,
 )
 from custom_components.openwrt_presence.device_tracker import OpenWrtClientTracker
+from custom_components.openwrt_presence.presence import PresenceCoordinator
 from custom_components.openwrt_presence.models import (
     parse_client,
     parse_info,
@@ -117,6 +118,9 @@ async def test_entity_names_follow_hostname_and_observer(hass) -> None:
     raw = client("present")
     raw["hostname"] = "phone"
     store.update_client(parse_client(raw), 5)
+    coordinator = PresenceCoordinator()
+    coordinator.register(AGENT_ID, store)
+    hass.data.setdefault(DOMAIN, {})["presence_coordinator"] = coordinator
 
     assert tracker.name == "Observer · phone"
     assert tracker.device_info["name"] == "phone"
