@@ -228,6 +228,7 @@ class OpenWrtClientTracker(ScannerEntity):
         self.async_on_remove(self._store.subscribe_availability(self._async_write))
         coordinator = self.hass.data.get(DOMAIN, {}).get("presence_coordinator")
         if isinstance(coordinator, PresenceCoordinator):
+
             @callback
             def coordinator_changed(client_id: str) -> None:
                 if client_id == self._client_id:
