@@ -115,3 +115,26 @@ def test_repeated_snapshot_refreshes_metadata_recency_and_notifies() -> None:
     assert metadata.hostname_observed_at is not None
     assert metadata.hostname_observed_at.isoformat() == "2026-07-23T12:10:00+00:00"
     assert writes == 1
+
+
+def test_source_tracker_prefers_its_own_metadata_when_both_sources_have_values() -> None:
+    """AP-specific identity stays local while Global Presence uses newest data."""
+    ap_one = make_store(
+        generated_at="2026-07-23T12:05:00Z",
+        hostname="AP-One-Name",
+        ip_address="192.0.2.10",
+    )
+    ap_two = make_store(
+        generated_at="2026-07-23T12:00:00Z",
+        hostname="AP-Two-Name",
+        ip_address="192.0.2.20",
+    )
+    stores = {"ap-one": ap_one, "ap-two": ap_two}
+
+    local = select_client_metadata(stores, CLIENT_ID, preferred_source="ap-two")
+    global_metadata = select_client_metadata(stores, CLIENT_ID)
+
+    assert local.hostname == "AP-Two-Name"
+    assert local.ip_address == "192.0.2.20"
+    assert global_metadata.hostname == "AP-One-Name"
+    assert global_metadata.ip_address == "192.0.2.10"
