@@ -75,7 +75,6 @@ def test_unregister_removes_only_that_observers_contribution() -> None:
 
     assert coordinator.state(CLIENT_ID) == "absent"
 
-
 def test_global_platform_owner_receives_existing_and_new_clients() -> None:
     """The elected global platform gets existing and newly discovered MACs."""
     store = make_store()
@@ -132,8 +131,6 @@ def test_global_platform_restores_registry_only_client_ids() -> None:
     coordinator.register_global_platform("entry-1", received.append)
 
     assert received == [CLIENT_ID, old_id]
-
-
 
 def test_unregister_notifies_known_clients_after_source_disappears() -> None:
     """Removing an unavailable observer refreshes every retained global MAC."""
