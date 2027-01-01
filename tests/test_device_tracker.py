@@ -164,7 +164,7 @@ async def test_two_aps_create_one_client_device_and_three_trackers(hass) -> None
     }
     assert source_names == {"Galaxy-S24 W1700K", "Galaxy-S24 BE5000"}
     assert {
-        item.name for item in entities if not item.unique_id.startswith("global_mac:")
+        item.original_name for item in entities if not item.unique_id.startswith("global_mac:")
     } == {
         "W1700K",
         "BE5000",
