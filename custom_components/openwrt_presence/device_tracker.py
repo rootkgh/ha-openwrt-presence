@@ -53,13 +53,17 @@ async def async_setup_entry(
             if client_id in global_known:
                 return
             global_known.add(client_id)
-            async_add_entities([OpenWrtGlobalClientTracker(
-                coordinator,
-                client_id,
-                enabled_default=bool(
-                    entry.options.get(CONF_ENABLE_NEW_TRACKERS, False)
-                ),
-            )])
+            async_add_entities(
+                [
+                    OpenWrtGlobalClientTracker(
+                        coordinator,
+                        client_id,
+                        enabled_default=bool(
+                            entry.options.get(CONF_ENABLE_NEW_TRACKERS, False)
+                        ),
+                    )
+                ]
+            )
 
         coordinator.register_global_platform(entry.entry_id, async_global_client_added)
 
@@ -242,6 +246,7 @@ class OpenWrtGlobalClientTracker(ScannerEntity):
     _attr_has_entity_name = True
     _attr_name = None
     _attr_should_poll = False
+
     def __init__(
         self,
         coordinator: PresenceCoordinator,
