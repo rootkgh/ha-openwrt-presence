@@ -152,7 +152,6 @@ class OpenWrtPresenceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     def __init__(self) -> None:
         self._discovery: dict[str, Any] = {}
-        self._discovery_parent_entry_id: str | None = None
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -175,7 +174,6 @@ class OpenWrtPresenceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if parent is not None:
             if _has_observer(parent, agent_id):
                 return self.async_abort(reason="already_configured")
-            self._discovery_parent_entry_id = parent.entry_id
         self._discovery = {
             CONF_HOST: str(discovery_info.ip_address),
             CONF_PORT: discovery_info.port or DEFAULT_PORT,
