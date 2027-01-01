@@ -191,7 +191,7 @@ class ConnectionManager:
 
         if event.type in _CLIENT_EVENTS:
             client = parse_client(event.data)
-            self._store.update_client(client, event.sequence)
+            self._store.update_client(client, event.sequence, event.timestamp)
             return
         if event.type == "client.removed":
             client = parse_client(event.data)
