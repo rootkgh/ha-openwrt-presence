@@ -25,8 +25,9 @@ strings. Empty or omitted values mean that the observer currently has no value
 for that field; they do not instruct Home Assistant to erase a value learned
 from another observer. The integration retains metadata per observer and
 selects the newest non-empty observation independently for each field in the
-global view. Snapshot `generated_at` and event `timestamp` are used as the
-observation times; they are not represented as DHCP lease renewal timestamps.
+global view. Ordering uses the Home Assistant receipt time for each snapshot or
+event so observer clock skew does not decide which AP is newer. These times are
+observation times, not DHCP lease renewal timestamps.
 
 The integration requires these authenticated read-only API capabilities:
 
