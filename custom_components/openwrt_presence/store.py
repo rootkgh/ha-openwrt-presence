@@ -29,8 +29,15 @@ class ObserverStore:
     _new_client_listeners: set[NewClientListener] = field(default_factory=set)
 
     @callback
-    def apply_snapshot(self, snapshot: Snapshot, *, available: bool) -> None:
+    def apply_snapshot(
+        self,
+        snapshot: Snapshot,
+        *,
+        available: bool,
+        observed_at: datetime | None = None,
+    ) -> None:
         """Atomically replace state and notify only changed clients."""
+        metadata_time = observed_at or snapshot.generated_at
         previous = self.clients
         previous_hostname_times = self.hostname_observed_at
         previous_ip_address_times = self.ip_address_observed_at
@@ -45,11 +52,11 @@ class ObserverStore:
                 client, hostname=hostname, ip_address=ip_address
             )
             if client.hostname:
-                hostname_times[client.id] = snapshot.generated_at
+                hostname_times[client.id] = metadata_time
             elif old and old.hostname and client.id in self.hostname_observed_at:
                 hostname_times[client.id] = self.hostname_observed_at[client.id]
             if client.ip_address:
-                ip_address_times[client.id] = snapshot.generated_at
+                ip_address_times[client.id] = metadata_time
             elif old and old.ip_address and client.id in self.ip_address_observed_at:
                 ip_address_times[client.id] = self.ip_address_observed_at[client.id]
         self.clients = current
