@@ -97,6 +97,7 @@ async def async_setup_entry(
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     except Exception:
         await manager.async_stop()
+        coordinator.unregister_global_platform(entry.entry_id)
         coordinator.unregister(info.agent_id)
         raise
     return True
@@ -111,5 +112,6 @@ async def async_unload_entry(
     if unloaded:
         coordinator = hass.data.get(DOMAIN, {}).get("presence_coordinator")
         if isinstance(coordinator, PresenceCoordinator):
+            coordinator.unregister_global_platform(entry.entry_id)
             coordinator.unregister(entry.runtime_data.info.agent_id)
     return unloaded
