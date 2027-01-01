@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from homeassistant.components.device_tracker.entity import ScannerEntity
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
@@ -153,12 +155,12 @@ class LegacyOpenWrtClientTracker(ScannerEntity):
         )
 
     @property
-    def extra_state_attributes(self) -> dict[str, object]:
+    def extra_state_attributes(self) -> dict[str, Any]:
         """Expose the source's best-known DHCP metadata."""
         metadata = select_client_metadata(
             {self._entry.unique_id: self._store}, self._client_id
         )
-        attributes: dict[str, object] = {}
+        attributes: dict[str, Any] = {}
         if metadata.hostname:
             attributes["hostname"] = metadata.hostname
         if metadata.ip_address:
@@ -269,14 +271,14 @@ class OpenWrtClientTracker(ScannerEntity):
         )
 
     @property
-    def extra_state_attributes(self) -> dict[str, object]:
+    def extra_state_attributes(self) -> dict[str, Any]:
         """Expose DHCP metadata selected for this observer or Global Presence."""
         metadata = select_client_metadata(
             self._entry.runtime_data.stores,
             self._client_id,
             preferred_source=self._subentry_id,
         )
-        attributes: dict[str, object] = {}
+        attributes: dict[str, Any] = {}
         if metadata.hostname:
             attributes["hostname"] = metadata.hostname
         if metadata.ip_address:
@@ -286,9 +288,13 @@ class OpenWrtClientTracker(ScannerEntity):
         if metadata.ip_address_source:
             attributes["ip_address_source"] = metadata.ip_address_source
         if metadata.hostname_observed_at:
-            attributes["hostname_observed_at"] = metadata.hostname_observed_at.isoformat()
+            attributes["hostname_observed_at"] = (
+                metadata.hostname_observed_at.isoformat()
+            )
         if metadata.ip_address_observed_at:
-            attributes["ip_address_observed_at"] = metadata.ip_address_observed_at.isoformat()
+            attributes["ip_address_observed_at"] = (
+                metadata.ip_address_observed_at.isoformat()
+            )
         return attributes
 
     @property
