@@ -41,6 +41,32 @@ def test_reject_invalid_client(field: str, value: object) -> None:
         parse_client(raw)
 
 
+def test_parse_optional_hostname_and_ip_metadata() -> None:
+    """Optional DHCP fields are parsed and empty fields remain unavailable."""
+    raw = client()
+    raw["hostname"] = "fixture-phone"
+    raw["ip_address"] = "192.0.2.10"
+
+    parsed = parse_client(raw)
+
+    assert parsed.hostname == "fixture-phone"
+    assert parsed.ip_address == "192.0.2.10"
+
+    raw["hostname"] = ""
+    raw["ip_address"] = ""
+    parsed_empty = parse_client(raw)
+    assert parsed_empty.hostname is None
+    assert parsed_empty.ip_address is None
+
+
+def test_reject_invalid_ip_metadata() -> None:
+    """Malformed optional IP metadata is rejected rather than exposed."""
+    raw = client()
+    raw["ip_address"] = "not-an-ip"
+    with pytest.raises(ProtocolError):
+        parse_client(raw)
+
+
 def test_reject_duplicate_snapshot_clients() -> None:
     """A snapshot cannot ambiguously contain one ID twice."""
     with pytest.raises(ProtocolError):

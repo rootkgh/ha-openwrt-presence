@@ -13,7 +13,7 @@ from collections.abc import Mapping
 from datetime import date, datetime
 from enum import Enum
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
@@ -171,6 +171,7 @@ def verify_secure_migration_backup(
         "read_back_verified": True,
         "restore_applied": False,
     }
+
 
 def build_secure_migration_backup_payload(
     entries: list[Any],
@@ -370,7 +371,12 @@ def build_secure_migration_backup_payload(
     }
     # Validate the entire object now, before any caller can treat it as a
     # complete backup candidate. This still does not make it durable.
-    return _backup_json_copy(payload)
+    return cast(dict[str, Any], _backup_json_copy(payload))
+
+
+def _registry_comparison_value(value: Any) -> Any:
+    """Normalize registry enum wrappers before comparing metadata values."""
+    return getattr(value, "value", value)
 
 
 def build_migration_inventory(
@@ -443,7 +449,7 @@ def build_migration_inventory(
     if any(len(macs) > 1 for macs in device_macs.values()):
         blocked_reasons.append("device_shared_by_multiple_clients")
 
-    client_inventory = [
+    client_inventory: list[dict[str, Any]] = [
         {
             "mac": mac,
             "entity_ids": sorted(item.entity_id for item in grouped),
@@ -499,7 +505,9 @@ def build_migration_inventory(
                 )
                 if len(
                     {
-                        getattr(device_by_id[device_id], field, None)
+                        _registry_comparison_value(
+                            getattr(device_by_id[device_id], field, None)
+                        )
                         for device_id in {
                             item.device_id
                             for item in grouped
@@ -548,7 +556,7 @@ def build_migration_inventory(
 
     # Build a deterministic, read-only proposal for a future parent entry.
     # This plan is descriptive only and never mutates Home Assistant registries.
-    merge_plan = []
+    merge_plan: list[dict[str, Any]] = []
     for client in client_inventory:
         mac = client["mac"]
         source_ids = client["source_device_ids"]

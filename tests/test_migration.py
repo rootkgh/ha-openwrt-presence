@@ -591,7 +591,21 @@ def test_secure_backup_payload_captures_sensitive_config_and_registry_context():
     )
 
     payload = build_secure_migration_backup_payload(
-        [entry], [device], [entity, foreign], [area], [label], "backup-test-001"
+        [entry],
+        [device],
+        [entity, foreign],
+        [area],
+        [
+            label,
+            SimpleNamespace(
+                label_id="mobile",
+                name="Mobile",
+                description=None,
+                icon=None,
+                color=None,
+            ),
+        ],
+        "backup-test-001",
     )
 
     assert payload["sensitive"] is True
@@ -753,6 +767,7 @@ def test_secure_backup_rejects_payload_without_config_entries(tmp_path):
     else:
         raise AssertionError("Backup without Config Entries must be rejected")
 
+
 def test_secure_backup_rejects_symlink_backup_directory(tmp_path):
     outside = tmp_path / "outside"
     outside.mkdir()
@@ -785,9 +800,7 @@ def test_secure_backup_verifier_checks_content_and_returns_metadata_only(tmp_pat
     }
     stored = persist_secure_migration_backup_payload(payload, tmp_path)
 
-    verified = verify_secure_migration_backup(
-        "verify_me", tmp_path, stored["sha256"]
-    )
+    verified = verify_secure_migration_backup("verify_me", tmp_path, stored["sha256"])
 
     assert verified["read_back_verified"] is True
     assert verified["restore_applied"] is False

@@ -303,3 +303,49 @@ async def test_legacy_entity_id_cleanup_preserves_user_registry_metadata(hass) -
     assert migrated.icon == "mdi:cellphone"
     assert migrated.area_id == area_id
     assert migrated.disabled_by == er.RegistryEntryDisabler.USER
+
+
+async def test_source_tracker_uses_other_observer_metadata_when_local_is_empty(
+    hass,
+) -> None:
+    """An AP without DHCP still displays metadata learned by its peer AP."""
+    entry = parent_entry(hass)
+    ap_one_client = client()
+    ap_one_client["hostname"] = "Fixture-Phone"
+    ap_one_client["ip_address"] = "192.0.2.50"
+    ap_two_client = client()
+    ap_two_client["hostname"] = ""
+    ap_two_client["ip_address"] = ""
+
+    ap_one_snapshot = snapshot(clients=[ap_one_client])
+    ap_one_snapshot["generated_at"] = "2026-07-23T12:05:00Z"
+    ap_two_snapshot = snapshot(clients=[ap_two_client])
+    ap_two_snapshot["generated_at"] = "2026-07-23T12:00:00Z"
+
+    stores = {
+        SUBENTRY_A: ObserverStore(),
+        SUBENTRY_B: ObserverStore(),
+    }
+    stores[SUBENTRY_A].apply_snapshot(parse_snapshot(ap_one_snapshot), available=True)
+    stores[SUBENTRY_B].apply_snapshot(parse_snapshot(ap_two_snapshot), available=True)
+    entry.runtime_data = OpenWrtPresenceRuntimeData(
+        observers={
+            subentry_id: ObserverRuntimeData(
+                subentry=entry.subentries[subentry_id],
+                client=cast(ObserverClient, None),
+                manager=cast(ConnectionManager, None),
+                store=store,
+                info=cast(ObserverInfo, parse_info(info())),
+            )
+            for subentry_id, store in stores.items()
+        }
+    )
+
+    ap_two_tracker = OpenWrtClientTracker(entry, CLIENT_ID, SUBENTRY_B)
+    global_tracker = OpenWrtClientTracker(entry, CLIENT_ID, None)
+
+    assert ap_two_tracker.name == "Fixture-Phone BE5000 Presence"
+    assert ap_two_tracker.extra_state_attributes["hostname"] == "Fixture-Phone"
+    assert ap_two_tracker.extra_state_attributes["ip_address"] == "192.0.2.50"
+    assert ap_two_tracker.extra_state_attributes["ip_address_source"] == SUBENTRY_A
+    assert global_tracker.name == "Fixture-Phone Global Presence"

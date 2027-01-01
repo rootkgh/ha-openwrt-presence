@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from homeassistant.components.device_tracker.entity import ScannerEntity
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
@@ -11,6 +13,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import OpenWrtPresenceConfigEntry
 from .config_flow import CONF_ENABLE_NEW_TRACKERS
 from .const import DOMAIN
+from .metadata import select_client_metadata
 from .presence import aggregate_presence
 from .store import ObserverStore
 
@@ -89,7 +92,7 @@ def _async_migrate_legacy_entity_ids(
     legacy_prefix = f"device_tracker.openwrt_presence_{entry.unique_id}_mac_"
     unique_id_prefix = f"{entry.unique_id}_mac:"
 
-    for registry_entry in registry.entities.values():
+    for registry_entry in list(registry.entities.values()):
         if (
             registry_entry.domain != "device_tracker"
             or registry_entry.platform != "openwrt_presence"
@@ -125,7 +128,7 @@ def _legacy_registered_client_ids(
 class LegacyOpenWrtClientTracker(ScannerEntity):
     """Compatibility entity retaining the legacy unique ID and entity name."""
 
-    _attr_has_entity_name = True
+    _attr_has_entity_name = False
     _attr_name = None
     _attr_should_poll = False
 
@@ -141,12 +144,39 @@ class LegacyOpenWrtClientTracker(ScannerEntity):
 
     @property
     def device_info(self) -> DeviceInfo:
-        """Return the stable MAC-based client device."""
+        """Return the stable MAC-based client device with its best-known name."""
+        metadata = select_client_metadata(
+            {self._entry.unique_id or self._entry.entry_id: self._store},
+            self._client_id,
+        )
         return DeviceInfo(
             identifiers={(DOMAIN, f"client_{self._mac.lower()}")},
             connections={(CONNECTION_NETWORK_MAC, self._mac)},
-            name=f"Client {self._mac}",
+            name=metadata.hostname or f"Client {self._mac}",
         )
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Expose the source's best-known DHCP metadata."""
+        metadata = select_client_metadata(
+            {self._entry.unique_id or self._entry.entry_id: self._store},
+            self._client_id,
+        )
+        attributes: dict[str, Any] = {}
+        if metadata.hostname:
+            attributes["hostname"] = metadata.hostname
+        if metadata.ip_address:
+            attributes["ip_address"] = metadata.ip_address
+        return attributes
+
+    @property
+    def name(self) -> str:
+        """Use the DHCP hostname when available, otherwise the MAC address."""
+        metadata = select_client_metadata(
+            {self._entry.unique_id or self._entry.entry_id: self._store},
+            self._client_id,
+        )
+        return f"{metadata.hostname or self._mac} {self._entry.title} Presence"
 
     @property
     def unique_id(self) -> str:
@@ -205,7 +235,7 @@ def _registered_client_ids(
 class OpenWrtClientTracker(ScannerEntity):
     """One observer-specific or globally aggregated client tracker."""
 
-    _attr_has_entity_name = True
+    _attr_has_entity_name = False
     _attr_should_poll = False
 
     def __init__(
@@ -234,11 +264,57 @@ class OpenWrtClientTracker(ScannerEntity):
 
     @property
     def device_info(self) -> DeviceInfo:
-        """Return the one shared device identity for this MAC."""
+        """Return the one shared MAC identity with the newest known hostname."""
+        metadata = select_client_metadata(
+            self._entry.runtime_data.stores, self._client_id
+        )
         return DeviceInfo(
             connections={(CONNECTION_NETWORK_MAC, self._mac)},
-            name=f"Client {self._mac}",
+            name=metadata.hostname or f"Client {self._mac}",
         )
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Expose DHCP metadata selected for this observer or Global Presence."""
+        metadata = select_client_metadata(
+            self._entry.runtime_data.stores,
+            self._client_id,
+            preferred_source=self._subentry_id,
+        )
+        attributes: dict[str, Any] = {}
+        if metadata.hostname:
+            attributes["hostname"] = metadata.hostname
+        if metadata.ip_address:
+            attributes["ip_address"] = metadata.ip_address
+        if metadata.hostname_source:
+            attributes["hostname_source"] = metadata.hostname_source
+        if metadata.ip_address_source:
+            attributes["ip_address_source"] = metadata.ip_address_source
+        if metadata.hostname_observed_at:
+            attributes["hostname_observed_at"] = (
+                metadata.hostname_observed_at.isoformat()
+            )
+        if metadata.ip_address_observed_at:
+            attributes["ip_address_observed_at"] = (
+                metadata.ip_address_observed_at.isoformat()
+            )
+        return attributes
+
+    @property
+    def name(self) -> str:
+        """Use the newest hostname for stable, human-readable tracker names."""
+        metadata = select_client_metadata(
+            self._entry.runtime_data.stores,
+            self._client_id,
+            preferred_source=self._subentry_id,
+        )
+        prefix = metadata.hostname or self._mac
+        suffix = (
+            "Global Presence"
+            if self._observer_name is None
+            else f"{self._observer_name} Presence"
+        )
+        return f"{prefix} {suffix}"
 
     @property
     def unique_id(self) -> str:

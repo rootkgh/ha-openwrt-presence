@@ -34,7 +34,9 @@
           }
         ],
         "first_seen_at": "2026-07-23T12:00:00Z",
-        "last_seen_at": "2026-07-23T12:00:00Z"
+        "last_seen_at": "2026-07-23T12:00:00Z",
+        "hostname": "fixture-phone",
+        "ip_address": "192.0.2.10"
       },
       {
         "id": "mac:02:00:00:00:00:02",
@@ -51,7 +53,9 @@
           }
         ],
         "first_seen_at": "2026-07-23T12:00:00Z",
-        "last_seen_at": "2026-07-23T12:00:00Z"
+        "last_seen_at": "2026-07-23T12:00:00Z",
+        "hostname": "fixture-wired",
+        "ip_address": "192.0.2.11"
       }
     ]
   },
@@ -90,7 +94,9 @@
               }
             ],
             "first_seen_at": "2026-07-23T12:00:00Z",
-            "last_seen_at": "2026-07-23T12:00:00Z"
+            "last_seen_at": "2026-07-23T12:00:00Z",
+            "hostname": "fixture-phone",
+            "ip_address": "192.0.2.10"
           },
           {
             "id": "mac:02:00:00:00:00:02",
@@ -107,7 +113,9 @@
               }
             ],
             "first_seen_at": "2026-07-23T12:00:00Z",
-            "last_seen_at": "2026-07-23T12:00:00Z"
+            "last_seen_at": "2026-07-23T12:00:00Z",
+            "hostname": "fixture-wired",
+            "ip_address": "192.0.2.11"
           }
         ]
       }
@@ -125,7 +133,9 @@
         "present": false,
         "connections": [],
         "first_seen_at": "2026-07-23T12:00:00Z",
-        "last_seen_at": "2026-07-23T12:00:01Z"
+        "last_seen_at": "2026-07-23T12:00:01Z",
+        "hostname": "fixture-phone",
+        "ip_address": "192.0.2.10"
       }
     }
   ]

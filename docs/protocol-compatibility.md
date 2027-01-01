@@ -20,6 +20,15 @@ The end-to-end hardware test uses the reference observer on a GL.iNet Flint 3
 `23.05-SNAPSHOT` base, Linux `5.4.213`, target `ipq53xx/generic`, and package
 architecture `aarch64_cortex-a53_neon-vfpv4`.
 
+Client objects may additionally include optional `hostname` and `ip_address`
+strings. Empty or omitted values mean that the observer currently has no value
+for that field; they do not instruct Home Assistant to erase a value learned
+from another observer. The integration retains metadata per observer and
+selects the newest non-empty observation independently for each field in the
+global view. Ordering uses the Home Assistant receipt time for each snapshot or
+event so observer clock skew does not decide which AP is newer. These times are
+observation times, not DHCP lease renewal timestamps.
+
 The integration requires these authenticated read-only API capabilities:
 
 - `GET /v1/info` returning a bounded implementation name, protocol `v1`, persistent

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 import re
 from dataclasses import dataclass
 from datetime import datetime
@@ -62,6 +63,8 @@ class Client:
     connections: tuple[Connection, ...]
     first_seen_at: datetime
     last_seen_at: datetime
+    hostname: str | None = None
+    ip_address: str | None = None
 
     @property
     def mac_address(self) -> str:
@@ -87,6 +90,7 @@ class Event:
     stream_epoch: str
     sequence: int
     data: Any
+    timestamp: datetime
 
 
 def _mapping(value: Any, label: str) -> dict[str, Any]:
@@ -110,6 +114,26 @@ def _datetime(value: Any, label: str) -> datetime:
     if parsed.tzinfo is None:
         raise ProtocolError(f"{label} must include a timezone")
     return parsed
+
+
+def _optional_metadata(value: Any, label: str, *, maximum: int = 255) -> str | None:
+    """Parse optional metadata; an empty value means unavailable, not deletion."""
+    if value is None or value == "":
+        return None
+    if not isinstance(value, str) or len(value) > maximum or not value.strip():
+        raise ProtocolError(f"{label} must be an optional bounded string")
+    return value.strip()
+
+
+def _optional_ip_address(value: Any) -> str | None:
+    """Parse an optional IP address without restricting its address family."""
+    address = _optional_metadata(value, "ip_address", maximum=64)
+    if address is None:
+        return None
+    try:
+        return str(ipaddress.ip_address(address))
+    except ValueError as err:
+        raise ProtocolError("ip_address must be a valid IP address") from err
 
 
 def parse_info(value: Any) -> ObserverInfo:
@@ -179,6 +203,8 @@ def parse_client(value: Any) -> Client:
         connections=tuple(parse_connection(item) for item in connections),
         first_seen_at=_datetime(raw.get("first_seen_at"), "first_seen_at"),
         last_seen_at=_datetime(raw.get("last_seen_at"), "last_seen_at"),
+        hostname=_optional_metadata(raw.get("hostname"), "hostname"),
+        ip_address=_optional_ip_address(raw.get("ip_address")),
     )
 
 
@@ -225,4 +251,5 @@ def parse_event(value: Any) -> Event:
         stream_epoch=epoch,
         sequence=sequence,
         data=raw.get("data"),
+        timestamp=_datetime(raw.get("timestamp"), "timestamp"),
     )
