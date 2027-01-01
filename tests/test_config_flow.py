@@ -258,6 +258,7 @@ async def test_reconfigure_observer_can_change_ap_name(hass) -> None:
     assert result["reason"] == "reconfigure_successful"
     assert entry.subentries["observer-one"].title == "W1700K"
 
+
 async def test_discovery_resolves_parent_created_after_discovery(hass) -> None:
     """Discovery confirmation joins a parent created while the flow was open."""
     from pytest_homeassistant_custom_component.common import MockConfigEntry
