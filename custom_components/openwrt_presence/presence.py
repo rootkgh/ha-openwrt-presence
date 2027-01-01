@@ -46,11 +46,9 @@ class PresenceCoordinator:
         observer.unsubscribers.extend(
             (
                 store.subscribe_new_clients(
-                    lambda client_id: self._notify(client_id)
+                    lambda client_id: self._on_new_client(observer_id, client_id)
                 ),
-                store.subscribe_availability(
-                    lambda: self._notify_all()
-                ),
+                store.subscribe_availability(lambda: self._notify_all()),
             )
         )
         for client_id in store.clients:
@@ -107,6 +105,16 @@ class PresenceCoordinator:
         if saw_source or self._observers:
             return "absent"
         return "unknown"
+
+    def _on_new_client(self, observer_id: str, client_id: str) -> None:
+        observer = self._observers.get(observer_id)
+        if observer is not None:
+            observer.unsubscribers.append(
+                observer.store.subscribe_client(
+                    client_id, lambda: self._notify(client_id)
+                )
+            )
+        self._notify(client_id)
 
     def _notify(self, client_id: str) -> None:
         for listener in tuple(self._listeners):
