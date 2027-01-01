@@ -151,11 +151,10 @@ class OpenWrtClientTracker(ScannerEntity):
 
     @property  # type: ignore[misc]
     def device_info(self) -> DeviceInfo:
-        """Return the client device this tracker belongs to.
+        """Return the shared MAC-based device for all AP and Global trackers.
 
-        Newer Home Assistant releases expose ``device_info`` on ScannerEntity
-        and expect integrations to attach trackers to a device, so the entity
-        carries no name of its own and takes the device name.
+        Home Assistant merges these DeviceInfo objects through their identical
+        network-MAC connection, keeping one device for this client.
         """
         metadata = self._metadata()
         return DeviceInfo(
