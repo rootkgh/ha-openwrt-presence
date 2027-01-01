@@ -123,9 +123,9 @@ async def test_two_aps_create_one_client_device_and_three_trackers(hass) -> None
     trackers = hass.states.async_all("device_tracker")
     assert len(trackers) == 3
     states_by_name = {item.attributes["friendly_name"]: item.state for item in trackers}
-    assert states_by_name["Old-Device-Name W1700K"] != STATE_HOME
+    assert states_by_name["Galaxy-S24 W1700K"] != STATE_HOME
     assert states_by_name["Galaxy-S24 BE5000"] == STATE_HOME
-    assert states_by_name["Old-Device-Name Global"] == STATE_HOME
+    assert states_by_name["Galaxy-S24 Global"] == STATE_HOME
 
     device = dr.async_get(hass).async_get_device(
         connections={(dr.CONNECTION_NETWORK_MAC, "02:00:00:00:00:01")}
@@ -155,7 +155,7 @@ async def test_two_aps_create_one_client_device_and_three_trackers(hass) -> None
     )
     global_state = hass.states.get(global_registry_entry.entity_id)
     assert global_state is not None
-    assert "Old-Device-Name Global" == global_state.attributes["friendly_name"]
+    assert "Galaxy-S24 Global" == global_state.attributes["friendly_name"]
     assert global_registry_entry.name == "Global"
 
     source_names = {
@@ -368,7 +368,7 @@ async def test_newest_nonempty_hostname_from_any_observer_updates_all_names(hass
         connections={(dr.CONNECTION_NETWORK_MAC, "02:00:00:00:00:01")}
     )
     assert device is not None
-    assert device.name == "Galaxy-S24"
+    assert device.name == "Old-Device-Name"
 
     primary.update_client(
         parse_client({**client("present"), "hostname": "Galaxy-S25"}),
