@@ -374,6 +374,11 @@ def build_secure_migration_backup_payload(
     return _backup_json_copy(payload)
 
 
+def _registry_comparison_value(value: Any) -> Any:
+    """Normalize registry enum wrappers before comparing metadata values."""
+    return getattr(value, "value", value)
+
+
 def build_migration_inventory(
     entries: list[Any], devices: list[Any], entities: list[Any]
 ) -> dict[str, Any]:
@@ -500,7 +505,7 @@ def build_migration_inventory(
                 )
                 if len(
                     {
-                        getattr(device_by_id[device_id], field, None)
+                        _registry_comparison_value(getattr(device_by_id[device_id], field, None))
                         for device_id in {
                             item.device_id
                             for item in grouped
