@@ -164,9 +164,7 @@ def test_global_platform_waits_for_an_opted_in_entry() -> None:
     )
     assert disabled == []
 
-    coordinator.register_global_platform(
-        "entry-enabled", enabled.append, enabled=True
-    )
+    coordinator.register_global_platform("entry-enabled", enabled.append, enabled=True)
 
     assert disabled == []
     assert enabled == [CLIENT_ID]
