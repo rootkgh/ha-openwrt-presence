@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import datetime
+from typing import cast
 
 from homeassistant.components.device_tracker.const import SourceType
 from homeassistant.components.device_tracker.entity import BaseScannerEntity
@@ -31,7 +32,10 @@ def _get_client_device(
     """Look up a client device, supporting older Home Assistant releases."""
     get_by_connection = getattr(device_registry, "async_get_device_by_connection", None)
     if get_by_connection is not None:
-        return get_by_connection((CONNECTION_NETWORK_MAC, mac), config_entry_id)
+        return cast(
+            dr.DeviceEntry | None,
+            get_by_connection((CONNECTION_NETWORK_MAC, mac), config_entry_id),
+        )
 
     device = device_registry.async_get_device(
         connections={(CONNECTION_NETWORK_MAC, mac)}
