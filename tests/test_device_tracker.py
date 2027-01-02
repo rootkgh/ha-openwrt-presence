@@ -34,6 +34,13 @@ from .helpers import AGENT_ID, CLIENT_ID, TOKEN, client, info, snapshot
 SECOND_AGENT_ID = "ffeeddccbbaa99887766554433221100"
 
 
+def _get_client_device(hass, entry, mac: str):
+    """Look up a client device scoped to this integration config entry."""
+    return dr.async_get(hass).async_get_device_by_connection(
+        (dr.CONNECTION_NETWORK_MAC, mac), entry.entry_id
+    )
+
+
 def _observer_data(agent_id: str, host: str) -> dict:
     return {
         "host": host,
@@ -133,9 +140,7 @@ async def test_two_aps_create_one_client_device_and_three_trackers(hass) -> None
     assert states_by_name["Galaxy-S24 BE5000 Presence"] == STATE_HOME
     assert states_by_name["Galaxy-S24 Global Presence"] == STATE_HOME
 
-    device = dr.async_get(hass).async_get_device(
-        connections={(dr.CONNECTION_NETWORK_MAC, "02:00:00:00:00:01")}
-    )
+    device = _get_client_device(hass, entry, "02:00:00:00:00:01")
     assert device is not None
     assert device.name == "Galaxy-S24"
 
@@ -382,9 +387,7 @@ async def test_newest_nonempty_hostname_from_any_observer_updates_all_names(
         "Old-Device-Name Global Presence"
     )
 
-    device = dr.async_get(hass).async_get_device(
-        connections={(dr.CONNECTION_NETWORK_MAC, "02:00:00:00:00:01")}
-    )
+    device = _get_client_device(hass, entry, "02:00:00:00:00:01")
     assert device is not None
     assert device.name == "Old-Device-Name"
 
@@ -394,10 +397,7 @@ async def test_newest_nonempty_hostname_from_any_observer_updates_all_names(
     )
     await hass.async_block_till_done()
     assert (
-        dr.async_get(hass)
-        .async_get_device(
-            connections={(dr.CONNECTION_NETWORK_MAC, "02:00:00:00:00:01")}
-        )
+        _get_client_device(hass, entry, "02:00:00:00:00:01")
         .name
         == "Galaxy-S25"
     )
@@ -419,8 +419,7 @@ async def test_newest_nonempty_hostname_from_any_observer_updates_all_names(
     # Empty metadata from either observer must not erase the latest valid hostname.
     mac_name = "02:00:00:00:00:01"
     assert (
-        dr.async_get(hass)
-        .async_get_device(connections={(dr.CONNECTION_NETWORK_MAC, mac_name)})
+        _get_client_device(hass, entry, mac_name)
         .name
         == "Galaxy-S25"
     )
@@ -437,8 +436,7 @@ async def test_newest_nonempty_hostname_from_any_observer_updates_all_names(
     secondary.update_client(parse_client(client("present")), sequence=6)
     await hass.async_block_till_done()
     assert (
-        dr.async_get(hass)
-        .async_get_device(connections={(dr.CONNECTION_NETWORK_MAC, mac_name)})
+        _get_client_device(hass, entry, mac_name)
         .name
         == "Galaxy-S25"
     )
@@ -491,9 +489,7 @@ async def test_hostname_updates_when_all_trackers_are_disabled(hass) -> None:
     assert all(hass.states.get(item.entity_id) is None for item in client_entities)
 
     device_registry = dr.async_get(hass)
-    device = device_registry.async_get_device(
-        connections={(dr.CONNECTION_NETWORK_MAC, "02:00:00:00:00:01")}
-    )
+    device = _get_client_device(hass, entry, "02:00:00:00:00:01")
     assert device is not None
     assert device.name == "02:00:00:00:00:01"
 
@@ -503,9 +499,7 @@ async def test_hostname_updates_when_all_trackers_are_disabled(hass) -> None:
     )
     await hass.async_block_till_done()
 
-    device = device_registry.async_get_device(
-        connections={(dr.CONNECTION_NETWORK_MAC, "02:00:00:00:00:01")}
-    )
+    device = _get_client_device(hass, entry, "02:00:00:00:00:01")
     assert device is not None
     assert device.name == "Galaxy-S24"
     assert all(hass.states.get(item.entity_id) is None for item in client_entities)
