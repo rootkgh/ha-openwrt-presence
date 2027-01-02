@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from datetime import datetime
+
 from homeassistant.components.device_tracker.const import SourceType
 from homeassistant.components.device_tracker.entity import BaseScannerEntity
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.event import async_call_later
 
 from . import OpenWrtPresenceConfigEntry
 from .config_flow import CONF_ENABLE_NEW_TRACKERS
@@ -132,7 +135,6 @@ def _registered_client_ids(
 class OpenWrtClientTracker(BaseScannerEntity):
     """Represent one AP's observation or the global aggregate for a client."""
 
-    # Home Assistant combines the client device name with this AP/Global label.
     _attr_has_entity_name = True
     _attr_should_poll = False
     _attr_source_type = SourceType.ROUTER
@@ -159,16 +161,13 @@ class OpenWrtClientTracker(BaseScannerEntity):
             agent_id = None
             self._store = None
             self._global_is_connected: bool | None = None
-            self._cancel_absence_grace = None
+            self._cancel_absence_grace: Callable[[], None] | None = None
         else:
             observer = entry.runtime_data.observers[subentry_id]
             agent_id = observer.info.agent_id
             self._unique_id = f"{agent_id}_mac:{self._mac.lower()}"
             self._store = observer.store
 
-        # Fresh-install entity IDs are deterministic and independent of names.
-        # Home Assistant reads entity.entity_id (not _attr_entity_id) as the
-        # integration-suggested object ID before creating the registry entry.
         self.entity_id = f"device_tracker.{_entity_object_id(self._mac, agent_id)}"
         self._attr_name = self._entity_name()
         self._attr_ip_address = self._latest_metadata("ip_address")
@@ -258,7 +257,8 @@ class OpenWrtClientTracker(BaseScannerEntity):
 
     async def async_will_remove_from_hass(self) -> None:
         """Cancel a pending global absence transition when removed."""
-        self._cancel_pending_absence()
+        if self._store is None:
+            self._cancel_pending_absence()
         await super().async_will_remove_from_hass()
 
     @callback
@@ -269,7 +269,7 @@ class OpenWrtClientTracker(BaseScannerEntity):
             self._cancel_absence_grace = None
 
     @callback
-    def _async_absence_grace_expired(self, _now) -> None:
+    def _async_absence_grace_expired(self, _now: datetime) -> None:
         """Commit absence only if every observer still authoritatively reports it."""
         self._cancel_absence_grace = None
         if self._store is not None:
@@ -313,4 +313,6 @@ class OpenWrtClientTracker(BaseScannerEntity):
         )
         if device is not None:
             device_registry.async_update_device(device.id, name=self._device_name())
+        if self._store is None:
+            self._async_update_global_presence()
         self.async_write_ha_state()
