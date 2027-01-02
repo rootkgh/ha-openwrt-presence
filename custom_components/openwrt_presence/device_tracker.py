@@ -274,9 +274,7 @@ class OpenWrtClientTracker(BaseScannerEntity):
         self._cancel_absence_grace = None
         if self._store is not None:
             return
-        aggregate = aggregate_presence(
-            self._entry.runtime_data.stores, self._client_id
-        )
+        aggregate = aggregate_presence(self._entry.runtime_data.stores, self._client_id)
         self._global_is_connected = aggregate.is_connected
         self.async_write_ha_state()
 
