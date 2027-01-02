@@ -90,7 +90,7 @@ def _schema(defaults: dict[str, Any], *, include_name: bool = True) -> vol.Schem
     }
     if include_name:
         schema[
-            vol.Optional(
+            vol.Required(
                 CONF_OBSERVER_NAME,
                 default=defaults.get(CONF_OBSERVER_NAME, ""),
             )
@@ -108,12 +108,16 @@ async def _validate_input(
     port = int(data[CONF_PORT])
     use_ssl = bool(data[CONF_USE_SSL])
     verify_ssl = bool(data[CONF_VERIFY_SSL])
+    observer_name = data.get(CONF_OBSERVER_NAME)
+    if not isinstance(observer_name, str) or not observer_name.strip():
+        raise ValueError("invalid observer name")
     normalized: dict[str, Any] = {
         CONF_HOST: host,
         CONF_PORT: port,
         CONF_TOKEN: token,
         CONF_USE_SSL: use_ssl,
         CONF_VERIFY_SSL: verify_ssl,
+        CONF_OBSERVER_NAME: observer_name.strip(),
     }
     client = ObserverClient(
         async_get_clientsession(hass, verify_ssl=verify_ssl),
@@ -187,7 +191,7 @@ class OpenWrtPresenceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     async def async_step_confirm(
         self, user_input: dict[str, Any] | None = None
     ) -> config_entries.ConfigFlowResult:
-        """Confirm a discovered observer and collect its token."""
+        """Confirm a discovered observer and collect its name and token."""
         if user_input is not None:
             candidate = {**self._discovery, **user_input}
             # Resolve again here: a parent can be created after mDNS discovery
@@ -201,9 +205,13 @@ class OpenWrtPresenceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         step_id="confirm",
                         data_schema=vol.Schema(
                             {
+                                vol.Required(
+                                    CONF_OBSERVER_NAME,
+                                    default=candidate.get(CONF_OBSERVER_NAME, ""),
+                                ): TextSelector(),
                                 vol.Required(CONF_TOKEN): TextSelector(
                                     TextSelectorConfig(type=TextSelectorType.PASSWORD)
-                                )
+                                ),
                             }
                         ),
                         errors={"base": _error_key(err)},
@@ -216,8 +224,7 @@ class OpenWrtPresenceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     ConfigSubentry(
                         data=MappingProxyType(data),
                         subentry_type=SUBENTRY_TYPE_OBSERVER,
-                        title=self._discovery.get(CONF_OBSERVER_NAME)
-                        or f"Observer {agent_id[:8]}",
+                        title=str(candidate[CONF_OBSERVER_NAME]).strip(),
                         unique_id=agent_id,
                     ),
                 )
@@ -229,9 +236,13 @@ class OpenWrtPresenceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             step_id="confirm",
             data_schema=vol.Schema(
                 {
+                    vol.Required(
+                        CONF_OBSERVER_NAME,
+                        default=self._discovery.get(CONF_OBSERVER_NAME, ""),
+                    ): TextSelector(),
                     vol.Required(CONF_TOKEN): TextSelector(
                         TextSelectorConfig(type=TextSelectorType.PASSWORD)
-                    )
+                    ),
                 }
             ),
         )
@@ -254,8 +265,7 @@ class OpenWrtPresenceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     subentries=[
                         {
                             "subentry_type": SUBENTRY_TYPE_OBSERVER,
-                            "title": user_input.get(CONF_OBSERVER_NAME)
-                            or f"Observer {agent_id[:8]}",
+                            "title": data[CONF_OBSERVER_NAME],
                             "data": data,
                             "unique_id": agent_id,
                         }
@@ -330,8 +340,7 @@ class OpenWrtPresenceObserverSubentryFlow(config_entries.ConfigSubentryFlow):
                 ):
                     return self.async_abort(reason="already_configured")
                 return self.async_create_entry(
-                    title=user_input.get(CONF_OBSERVER_NAME)
-                    or f"Observer {agent_id[:8]}",
+                    title=data[CONF_OBSERVER_NAME],
                     data=data,
                     unique_id=agent_id,
                 )
@@ -359,10 +368,7 @@ class OpenWrtPresenceObserverSubentryFlow(config_entries.ConfigSubentryFlow):
             else:
                 if agent_id != subentry.unique_id:
                     return self.async_abort(reason="unique_id_mismatch")
-                observer_name = (
-                    str(candidate.get(CONF_OBSERVER_NAME, subentry.title)).strip()
-                    or subentry.title
-                )
+                observer_name = data[CONF_OBSERVER_NAME]
                 return self.async_update_and_abort(
                     entry,
                     subentry,
