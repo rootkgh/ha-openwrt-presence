@@ -35,13 +35,13 @@ jobs:
 
       - name: Verify and package release
         run: |
-          version="\${GITHUB_REF_NAME#v}"
-          printf '%s\n' "$version" |
-            grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'
+          version="${GITHUB_REF_NAME#v}"
+          printf '%s\\n' "$version" |
+            grep -Eq '^[0-9]+\\.[0-9]+\\.[0-9]+$'
           scripts/build-release.sh "$version" dist
           test "$(
-            unzip -p \
-              "dist/openwrt-presence-$version.zip" \
+            unzip -p \\
+              "dist/openwrt-presence-$version.zip" \\
               custom_components/openwrt_presence/manifest.json |
               jq -r '.version'
           )" = "$version"
@@ -58,15 +58,15 @@ jobs:
 
       - name: Publish GitHub release
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           notes_file=".github/releases/$GITHUB_REF_NAME.md"
           notes_args=(--generate-notes)
           if [ -f "$notes_file" ]; then
             notes_args=(--notes-file "$notes_file")
           fi
-          gh release create "$GITHUB_REF_NAME" \
-            --verify-tag \
-            "\${notes_args[@]}" \
-            --title "$GITHUB_REF_NAME" \
+          gh release create "$GITHUB_REF_NAME" \\
+            --verify-tag \\
+            "${notes_args[@]}" \\
+            --title "$GITHUB_REF_NAME" \\
             dist/*.zip dist/SHA256SUMS
