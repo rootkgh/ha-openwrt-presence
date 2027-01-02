@@ -40,13 +40,13 @@ def _observer_data(agent_id: str, host: str) -> dict:
     }
 
 
-def _parent_entry(hass, *, first_title: str = "W1700K") -> MockConfigEntry:
+def _parent_entry(\n    hass, *, first_title: str = "W1700K", enable_new_trackers: bool = True\n) -> MockConfigEntry:
     entry = MockConfigEntry(
         domain=DOMAIN,
         unique_id="openwrt_presence_parent",
         title="OpenWrt Presence",
         data={},
-        options={"enable_new_trackers": True},
+        options={"enable_new_trackers": enable_new_trackers},
     )
     entry.add_to_hass(hass)
     for agent_id, host, title, subentry_id in (
