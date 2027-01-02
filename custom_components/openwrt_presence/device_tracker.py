@@ -23,6 +23,7 @@ from .runtime import ObserverRuntimeData
 PARALLEL_UPDATES = 0
 GLOBAL_ABSENCE_GRACE_SECONDS = 10
 
+
 @callback
 def _get_client_device(
     device_registry: dr.DeviceRegistry, mac: str, config_entry_id: str
