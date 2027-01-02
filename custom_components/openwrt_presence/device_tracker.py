@@ -172,8 +172,6 @@ class OpenWrtClientTracker(BaseScannerEntity):
         self.entity_id = f"device_tracker.{_entity_object_id(self._mac, agent_id)}"
         self._attr_name = self._entity_name()
         self._attr_ip_address = self._latest_metadata("ip_address")
-        if self._store is None:
-            self._async_update_global_presence()
 
     def _latest_metadata(self, field: str) -> str | None:
         """Select the newest non-empty value reported by any observer."""
