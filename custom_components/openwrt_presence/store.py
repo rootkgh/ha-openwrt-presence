@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 
 from homeassistant.core import callback
 
@@ -21,6 +22,8 @@ class ObserverStore:
     stream_epoch: str | None = None
     sequence: int | None = None
     available: bool = False
+    metadata_values: dict[str, dict[str, str]] = field(default_factory=dict)
+    metadata_observed_at: dict[str, dict[str, datetime]] = field(default_factory=dict)
     _client_listeners: dict[str, set[Listener]] = field(default_factory=dict)
     _availability_listeners: set[Listener] = field(default_factory=set)
     _new_client_listeners: set[NewClientListener] = field(default_factory=set)
@@ -30,6 +33,9 @@ class ObserverStore:
         """Atomically replace state and notify only changed clients."""
         previous = self.clients
         current = {client.id: client for client in snapshot.clients}
+        observed_at = datetime.now(UTC)
+        for client in current.values():
+            self._record_metadata(client, observed_at)
         self.clients = current
         self.stream_epoch = snapshot.stream_epoch
         self.sequence = snapshot.sequence
@@ -52,6 +58,7 @@ class ObserverStore:
         """Apply one validated event immediately."""
         is_new = client.id not in self.clients
         changed = self.clients.get(client.id) != client
+        self._record_metadata(client, datetime.now(UTC))
         self.clients[client.id] = client
         self.sequence = sequence
         if is_new:
@@ -108,6 +115,18 @@ class ObserverStore:
         """Subscribe to dynamically observed clients."""
         self._new_client_listeners.add(listener)
         return lambda: self._new_client_listeners.discard(listener)
+
+    @callback
+    def _record_metadata(self, client: Client, observed_at: datetime) -> None:
+        """Retain the newest non-empty DHCP metadata reported by this observer."""
+        values = self.metadata_values.setdefault(client.id, {})
+        timestamps = self.metadata_observed_at.setdefault(client.id, {})
+        if client.hostname:
+            values["hostname"] = client.hostname
+            timestamps["hostname"] = observed_at
+        if client.ip_address:
+            values["ip_address"] = client.ip_address
+            timestamps["ip_address"] = observed_at
 
     @callback
     def _notify_client(self, client_id: str) -> None:

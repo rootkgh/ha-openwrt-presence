@@ -15,9 +15,10 @@
         }
       },
       "confirm": {
-        "title": "Add {name}",
-        "description": "Enter the bearer token for the discovered observer.",
+        "title": "Add discovered observer",
+        "description": "Confirm the access point name and enter the bearer token for the discovered observer.",
         "data": {
+          "observer_name": "Access point name",
           "token": "Bearer token"
         }
       }
