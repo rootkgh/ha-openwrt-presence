@@ -36,9 +36,14 @@ SECOND_AGENT_ID = "ffeeddccbbaa99887766554433221100"
 
 def _get_client_device(hass, entry, mac: str):
     """Look up a client device scoped to this integration config entry."""
-    return dr.async_get(hass).async_get_device_by_connection(
-        (dr.CONNECTION_NETWORK_MAC, mac), entry.entry_id
-    )
+    registry = dr.async_get(hass)
+    get_by_connection = getattr(registry, "async_get_device_by_connection", None)
+    if get_by_connection is not None:
+        return get_by_connection((dr.CONNECTION_NETWORK_MAC, mac), entry.entry_id)
+    device = registry.async_get_device(connections={(dr.CONNECTION_NETWORK_MAC, mac)})
+    if device is None or entry.entry_id not in device.config_entries:
+        return None
+    return device
 
 
 def _observer_data(agent_id: str, host: str) -> dict:
