@@ -512,7 +512,7 @@ async def test_hostname_updates_when_all_trackers_are_disabled(hass) -> None:
 
     assert await hass.config_entries.async_unload(entry.entry_id)
 
- 
+
 async def test_global_presence_grace_period_handles_ap_roaming(hass) -> None:
     """A brief gap while roaming between APs does not create an away state."""
     entry = _parent_entry(hass)
