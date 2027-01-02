@@ -396,11 +396,7 @@ async def test_newest_nonempty_hostname_from_any_observer_updates_all_names(
         sequence=6,
     )
     await hass.async_block_till_done()
-    assert (
-        _get_client_device(hass, entry, "02:00:00:00:00:01")
-        .name
-        == "Galaxy-S25"
-    )
+    assert _get_client_device(hass, entry, "02:00:00:00:00:01").name == "Galaxy-S25"
     assert hass.states.get(ap2_entity_id).attributes["friendly_name"] == (
         "Galaxy-S25 BE5000 Presence"
     )
@@ -418,11 +414,7 @@ async def test_newest_nonempty_hostname_from_any_observer_updates_all_names(
     await hass.async_block_till_done()
     # Empty metadata from either observer must not erase the latest valid hostname.
     mac_name = "02:00:00:00:00:01"
-    assert (
-        _get_client_device(hass, entry, mac_name)
-        .name
-        == "Galaxy-S25"
-    )
+    assert _get_client_device(hass, entry, mac_name).name == "Galaxy-S25"
     assert hass.states.get(ap2_entity_id).attributes["friendly_name"] == (
         "Galaxy-S25 BE5000 Presence"
     )
@@ -435,11 +427,7 @@ async def test_newest_nonempty_hostname_from_any_observer_updates_all_names(
 
     secondary.update_client(parse_client(client("present")), sequence=6)
     await hass.async_block_till_done()
-    assert (
-        _get_client_device(hass, entry, mac_name)
-        .name
-        == "Galaxy-S25"
-    )
+    assert _get_client_device(hass, entry, mac_name).name == "Galaxy-S25"
     assert hass.states.get(ap2_entity_id).attributes["friendly_name"] == (
         "Galaxy-S25 BE5000 Presence"
     )
