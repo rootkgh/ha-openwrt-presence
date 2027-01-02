@@ -440,3 +440,68 @@ async def test_newest_nonempty_hostname_from_any_observer_updates_all_names(
     )
 
     assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_hostname_updates_when_all_trackers_are_disabled(hass) -> None:
+    """Device metadata updates without relying on enabled tracker entities."""
+    entry = _parent_entry(hass)
+    entry.options = {"enable_new_trackers": False}
+
+    async def start_with_snapshot(manager, *, wait_for_snapshot=True) -> None:
+        manager._store.apply_snapshot(
+            parse_snapshot(snapshot("present")), available=True
+        )
+
+    with (
+        patch(
+            "custom_components.openwrt_presence.ObserverClient.async_get_info",
+            side_effect=[
+                parse_info(info()),
+                parse_info({**info(), "agent_id": SECOND_AGENT_ID}),
+            ],
+        ),
+        patch(
+            "custom_components.openwrt_presence.ConnectionManager.async_start",
+            autospec=True,
+            side_effect=start_with_snapshot,
+        ),
+    ):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+    registry = er.async_get(hass)
+    client_entities = [
+        item
+        for item in registry.entities.values()
+        if item.domain == "device_tracker"
+        and item.platform == DOMAIN
+        and item.config_entry_id == entry.entry_id
+    ]
+    assert len(client_entities) == 3
+    assert all(
+        item.disabled_by is er.RegistryEntryDisabler.INTEGRATION
+        for item in client_entities
+    )
+    assert all(hass.states.get(item.entity_id) is None for item in client_entities)
+
+    device_registry = dr.async_get(hass)
+    device = device_registry.async_get_device(
+        connections={(dr.CONNECTION_NETWORK_MAC, "02:00:00:00:00:01")}
+    )
+    assert device is not None
+    assert device.name == "02:00:00:00:00:01"
+
+    entry.runtime_data.observers["observer-one"].store.update_client(
+        parse_client({**client("present"), "hostname": "Galaxy-S24"}),
+        sequence=5,
+    )
+    await hass.async_block_till_done()
+
+    device = device_registry.async_get_device(
+        connections={(dr.CONNECTION_NETWORK_MAC, "02:00:00:00:00:01")}
+    )
+    assert device is not None
+    assert device.name == "Galaxy-S24"
+    assert all(hass.states.get(item.entity_id) is None for item in client_entities)
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
