@@ -40,7 +40,9 @@ def _observer_data(agent_id: str, host: str) -> dict:
     }
 
 
-def _parent_entry(\n    hass, *, first_title: str = "W1700K", enable_new_trackers: bool = True\n) -> MockConfigEntry:
+def _parent_entry(
+    hass, *, first_title: str = "W1700K", enable_new_trackers: bool = True
+) -> MockConfigEntry:
     entry = MockConfigEntry(
         domain=DOMAIN,
         unique_id="openwrt_presence_parent",
@@ -444,8 +446,7 @@ async def test_newest_nonempty_hostname_from_any_observer_updates_all_names(
 
 async def test_hostname_updates_when_all_trackers_are_disabled(hass) -> None:
     """Device metadata updates without relying on enabled tracker entities."""
-    entry = _parent_entry(hass)
-    entry.options = {"enable_new_trackers": False}
+    entry = _parent_entry(hass, enable_new_trackers=False)
 
     async def start_with_snapshot(manager, *, wait_for_snapshot=True) -> None:
         manager._store.apply_snapshot(
