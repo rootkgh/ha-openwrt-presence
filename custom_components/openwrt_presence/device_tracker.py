@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import datetime
+from typing import cast
 
 from homeassistant.components.device_tracker.const import SourceType
 from homeassistant.components.device_tracker.entity import BaseScannerEntity
@@ -22,6 +23,26 @@ from .runtime import ObserverRuntimeData
 
 PARALLEL_UPDATES = 0
 GLOBAL_ABSENCE_GRACE_SECONDS = 10
+
+
+@callback
+def _get_client_device(
+    device_registry: dr.DeviceRegistry, mac: str, config_entry_id: str
+) -> dr.DeviceEntry | None:
+    """Look up a client device, supporting older Home Assistant releases."""
+    get_by_connection = getattr(device_registry, "async_get_device_by_connection", None)
+    if get_by_connection is not None:
+        return cast(
+            dr.DeviceEntry | None,
+            get_by_connection((CONNECTION_NETWORK_MAC, mac), config_entry_id),
+        )
+
+    device = device_registry.async_get_device(
+        connections={(CONNECTION_NETWORK_MAC, mac)}
+    )
+    if device is None or config_entry_id not in device.config_entries:
+        return None
+    return device
 
 
 def _observer_display_name(observer: ObserverRuntimeData) -> str:
@@ -79,9 +100,7 @@ async def async_setup_entry(
             )
         ]
         name = max(candidates)[2] if candidates else mac
-        device = device_registry.async_get_device(
-            connections={(CONNECTION_NETWORK_MAC, mac)}
-        )
+        device = _get_client_device(device_registry, mac, entry.entry_id)
         if device is not None and device.name != name:
             device_registry.async_update_device(device.id, name=name)
 
@@ -304,9 +323,7 @@ class OpenWrtClientTracker(BaseScannerEntity):
         self._attr_name = self._entity_name()
         self._attr_ip_address = self._latest_metadata("ip_address")
         device_registry = dr.async_get(self.hass)
-        device = device_registry.async_get_device(
-            connections={(CONNECTION_NETWORK_MAC, self._mac)}
-        )
+        device = _get_client_device(device_registry, self._mac, self._entry.entry_id)
         if device is not None:
             device_registry.async_update_device(device.id, name=self._device_name())
         if self._store is None:
