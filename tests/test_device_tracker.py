@@ -488,7 +488,6 @@ async def test_hostname_updates_when_all_trackers_are_disabled(hass) -> None:
     )
     assert all(hass.states.get(item.entity_id) is None for item in client_entities)
 
-    device_registry = dr.async_get(hass)
     device = _get_client_device(hass, entry, "02:00:00:00:00:01")
     assert device is not None
     assert device.name == "02:00:00:00:00:01"
