@@ -1,5 +1,6 @@
 """Tests for shared client devices and per-AP/global trackers."""
 
+from datetime import timedelta
 from types import MappingProxyType, SimpleNamespace
 from unittest.mock import patch
 
@@ -7,7 +8,11 @@ from homeassistant.config_entries import ConfigSubentry
 from homeassistant.const import STATE_HOME
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+)
 
 from custom_components.openwrt_presence.api import ObserverConnectionError
 from custom_components.openwrt_presence.config_flow import SUBENTRY_TYPE_OBSERVER
@@ -504,5 +509,59 @@ async def test_hostname_updates_when_all_trackers_are_disabled(hass) -> None:
     assert device is not None
     assert device.name == "Galaxy-S24"
     assert all(hass.states.get(item.entity_id) is None for item in client_entities)
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+ 
+async def test_global_presence_grace_period_handles_ap_roaming(hass) -> None:
+    """A brief gap while roaming between APs does not create an away state."""
+    entry = _parent_entry(hass)
+
+    async def start_with_snapshot(manager, *, wait_for_snapshot=True) -> None:
+        manager._store.apply_snapshot(
+            parse_snapshot(snapshot("present")), available=True
+        )
+
+    with (
+        patch(
+            "custom_components.openwrt_presence.ObserverClient.async_get_info",
+            side_effect=[
+                parse_info(info()),
+                parse_info({**info(), "agent_id": SECOND_AGENT_ID}),
+            ],
+        ),
+        patch(
+            "custom_components.openwrt_presence.ConnectionManager.async_start",
+            autospec=True,
+            side_effect=start_with_snapshot,
+        ),
+    ):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+    global_entity_id = er.async_get(hass).async_get_entity_id(
+        "device_tracker", DOMAIN, "global_mac:02:00:00:00:00:01"
+    )
+    assert global_entity_id is not None
+    primary = entry.runtime_data.observers["observer-one"].store
+    secondary = entry.runtime_data.observers["observer-two"].store
+
+    primary.update_client(parse_client(client("absent")), sequence=6)
+    secondary.update_client(parse_client(client("absent")), sequence=6)
+    await hass.async_block_till_done()
+    assert hass.states.get(global_entity_id).state == STATE_HOME
+
+    secondary.update_client(parse_client(client("present")), sequence=7)
+    await hass.async_block_till_done()
+    assert hass.states.get(global_entity_id).state == STATE_HOME
+
+    secondary.update_client(parse_client(client("absent")), sequence=8)
+    await hass.async_block_till_done()
+    assert hass.states.get(global_entity_id).state == STATE_HOME
+
+    future = dt_util.utcnow() + timedelta(seconds=11)
+    async_fire_time_changed(hass, future)
+    await hass.async_block_till_done()
+    assert hass.states.get(global_entity_id).state != STATE_HOME
 
     assert await hass.config_entries.async_unload(entry.entry_id)
