@@ -65,8 +65,15 @@ jobs:
           if [ -f "$notes_file" ]; then
             notes_args=(--notes-file "$notes_file")
           fi
-          gh release create "$GITHUB_REF_NAME" \
-            --verify-tag \
-            "${notes_args[@]}" \
-            --title "$GITHUB_REF_NAME" \
-            dist/*.zip dist/SHA256SUMS
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "Release $GITHUB_REF_NAME already exists; uploading assets."
+            gh release upload "$GITHUB_REF_NAME" \
+              dist/*.zip dist/SHA256SUMS \
+              --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" \
+              --verify-tag \
+              "${notes_args[@]}" \
+              --title "$GITHUB_REF_NAME" \
+              dist/*.zip dist/SHA256SUMS
+          fi
