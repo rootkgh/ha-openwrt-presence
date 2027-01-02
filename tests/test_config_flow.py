@@ -30,6 +30,7 @@ INPUT = {
     CONF_TOKEN: TOKEN,
     CONF_USE_SSL: False,
     CONF_VERIFY_SSL: True,
+    CONF_OBSERVER_NAME: "W1700K",
 }
 DATA = {**INPUT, CONF_AGENT_ID: AGENT_ID}
 
@@ -198,7 +199,8 @@ async def test_zeroconf_discovery_joins_existing_parent(hass) -> None:
         assert result["step_id"] == "confirm"
 
         result = await hass.config_entries.flow.async_configure(
-            result["flow_id"], {CONF_TOKEN: TOKEN}
+            result["flow_id"],
+            {CONF_TOKEN: TOKEN, CONF_OBSERVER_NAME: "BE5000"},
         )
 
     assert result["type"] is FlowResultType.ABORT
@@ -207,6 +209,7 @@ async def test_zeroconf_discovery_joins_existing_parent(hass) -> None:
     observer_ids = {subentry.unique_id for subentry in entry.subentries.values()}
     assert AGENT_ID in observer_ids
     assert second_id in observer_ids
+    assert any(item.title == "BE5000" for item in entry.subentries.values())
 
 
 async def test_reconfigure_observer_can_change_ap_name(hass) -> None:
@@ -305,7 +308,8 @@ async def test_discovery_resolves_parent_created_after_discovery(hass) -> None:
         )
 
         result = await hass.config_entries.flow.async_configure(
-            result["flow_id"], {CONF_TOKEN: TOKEN}
+            result["flow_id"],
+            {CONF_TOKEN: TOKEN, CONF_OBSERVER_NAME: "BE5000"},
         )
 
     assert result["type"] is FlowResultType.ABORT
