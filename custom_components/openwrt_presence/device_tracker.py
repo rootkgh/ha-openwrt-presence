@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+
 from homeassistant.components.device_tracker.const import SourceType
 from homeassistant.components.device_tracker.entity import BaseScannerEntity
 from homeassistant.core import HomeAssistant, callback
@@ -16,6 +18,7 @@ from .const import DOMAIN
 from .presence import aggregate_presence
 from .runtime import ObserverRuntimeData
 
+_LOGGER = logging.getLogger(__name__)
 PARALLEL_UPDATES = 0
 
 
@@ -28,6 +31,16 @@ def _observer_display_name(observer: ObserverRuntimeData) -> str:
     if title.startswith(prefix):
         return f"AP {title[len(prefix) :]}"
     return str(title)
+
+
+def _entity_object_id(mac: str, agent_id: str | None) -> str:
+    """Build a hostname-independent object ID from the client MAC and AP key."""
+    mac_slug = mac.lower().replace(":", "_")
+    if agent_id is None:
+        return f"client_{mac_slug}_global_presence"
+    # The first eight characters are the established, stable AP discriminator
+    # already used by this integration's per-observer entity IDs.
+    return f"client_{mac_slug}_ap_{agent_id[:8].lower()}"
 
 
 async def async_setup_entry(
@@ -102,11 +115,19 @@ class OpenWrtClientTracker(BaseScannerEntity):
         )
         if subentry_id is None:
             self._unique_id = f"global_mac:{self._mac.lower()}"
+            agent_id = None
             self._store = None
         else:
             observer = entry.runtime_data.observers[subentry_id]
-            self._unique_id = f"{observer.info.agent_id}_mac:{self._mac.lower()}"
+            agent_id = observer.info.agent_id
+            self._unique_id = f"{agent_id}_mac:{self._mac.lower()}"
             self._store = observer.store
+
+        # Set a deterministic initial entity ID. It intentionally does not use
+        # the hostname-backed device/entity display name.
+        self._attr_entity_id = (
+            f"device_tracker.{_entity_object_id(self._mac, agent_id)}"
+        )
         self._attr_name = self._entity_name()
         self._attr_ip_address = self._latest_metadata("ip_address")
 
@@ -197,7 +218,7 @@ class OpenWrtClientTracker(BaseScannerEntity):
 
     @callback
     def _async_write(self) -> None:
-        """Refresh the device name and state after metadata or presence changes."""
+        """Refresh names, stable entity ID, metadata, and state."""
         self._attr_name = self._entity_name()
         self._attr_ip_address = self._latest_metadata("ip_address")
         device_registry = dr.async_get(self.hass)
@@ -206,6 +227,29 @@ class OpenWrtClientTracker(BaseScannerEntity):
         )
         previous_device_name = device.name if device is not None else None
         entity_registry = er.async_get(self.hass)
+
+        # Entity IDs are persisted by Home Assistant. Migrate an existing
+        # hostname-derived/legacy ID to the deterministic MAC+AP ID while
+        # retaining the same unique_id and registry entry.
+        registry_entity_id = entity_registry.async_get_entity_id(
+            "device_tracker", DOMAIN, self._unique_id
+        )
+        target_entity_id = self._attr_entity_id
+        if registry_entity_id and registry_entity_id != target_entity_id:
+            target_entry = entity_registry.async_get(target_entity_id)
+            if target_entry is None or target_entry.unique_id == self._unique_id:
+                entity_registry.async_update_entity(
+                    registry_entity_id, new_entity_id=target_entity_id
+                )
+            else:
+                _LOGGER.error(
+                    "Cannot migrate %s to %s: the target entity ID is already "
+                    "used by %s",
+                    registry_entity_id,
+                    target_entity_id,
+                    target_entry.unique_id,
+                )
+
         if device is not None:
             # Older builds stored "<device name> <AP/Global label>" as an
             # explicit override. Migrate every matching tracker together,
