@@ -5,6 +5,7 @@ from __future__ import annotations
 from homeassistant.components.device_tracker.const import SourceType
 from homeassistant.components.device_tracker.entity import BaseScannerEntity
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
@@ -17,6 +18,7 @@ from .presence import aggregate_presence
 from .runtime import ObserverRuntimeData
 
 PARALLEL_UPDATES = 0
+GLOBAL_ABSENCE_GRACE_SECONDS = 10
 
 
 def _observer_display_name(observer: ObserverRuntimeData) -> str:
@@ -156,6 +158,8 @@ class OpenWrtClientTracker(BaseScannerEntity):
             self._unique_id = f"global_mac:{self._mac.lower()}"
             agent_id = None
             self._store = None
+            self._global_is_connected: bool | None = None
+            self._cancel_absence_grace = None
         else:
             observer = entry.runtime_data.observers[subentry_id]
             agent_id = observer.info.agent_id
@@ -168,6 +172,8 @@ class OpenWrtClientTracker(BaseScannerEntity):
         self.entity_id = f"device_tracker.{_entity_object_id(self._mac, agent_id)}"
         self._attr_name = self._entity_name()
         self._attr_ip_address = self._latest_metadata("ip_address")
+        if self._store is None:
+            self._async_update_global_presence()
 
     def _latest_metadata(self, field: str) -> str | None:
         """Select the newest non-empty value reported by any observer."""
@@ -225,9 +231,7 @@ class OpenWrtClientTracker(BaseScannerEntity):
     def is_connected(self) -> bool | None:
         """Expose literal AP presence or the parent-level aggregate."""
         if self._store is None:
-            return aggregate_presence(
-                self._entry.runtime_data.stores, self._client_id
-            ).is_connected
+            return self._global_is_connected
         if not self._store.available:
             return None
         client = self._store.clients.get(self._client_id)
@@ -253,6 +257,52 @@ class OpenWrtClientTracker(BaseScannerEntity):
                 observer.store.subscribe_availability(self._async_write)
             )
         self._async_write()
+
+    async def async_will_remove_from_hass(self) -> None:
+        """Cancel a pending global absence transition when removed."""
+        self._cancel_pending_absence()
+        await super().async_will_remove_from_hass()
+
+    @callback
+    def _cancel_pending_absence(self) -> None:
+        """Cancel the global absence grace timer when presence returns."""
+        if self._cancel_absence_grace is not None:
+            self._cancel_absence_grace()
+            self._cancel_absence_grace = None
+
+    @callback
+    def _async_absence_grace_expired(self, _now) -> None:
+        """Commit absence only if every observer still authoritatively reports it."""
+        self._cancel_absence_grace = None
+        if self._store is not None:
+            return
+        aggregate = aggregate_presence(
+            self._entry.runtime_data.stores, self._client_id
+        )
+        self._global_is_connected = aggregate.is_connected
+        self.async_write_ha_state()
+
+    @callback
+    def _async_update_global_presence(self) -> None:
+        """Apply immediate arrivals and delayed departures to the global tracker."""
+        aggregate = aggregate_presence(
+            self._entry.runtime_data.stores, self._client_id
+        )
+        if aggregate.is_connected is True:
+            self._cancel_pending_absence()
+            self._global_is_connected = True
+        elif aggregate.is_connected is None:
+            self._cancel_pending_absence()
+            self._global_is_connected = None
+        elif self._global_is_connected is True:
+            if self._cancel_absence_grace is None:
+                self._cancel_absence_grace = async_call_later(
+                    self.hass,
+                    GLOBAL_ABSENCE_GRACE_SECONDS,
+                    self._async_absence_grace_expired,
+                )
+        else:
+            self._global_is_connected = False
 
     @callback
     def _async_write(self) -> None:
