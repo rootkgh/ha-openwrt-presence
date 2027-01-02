@@ -281,9 +281,7 @@ class OpenWrtClientTracker(BaseScannerEntity):
     @callback
     def _async_update_global_presence(self) -> None:
         """Apply immediate arrivals and delayed departures to the global tracker."""
-        aggregate = aggregate_presence(
-            self._entry.runtime_data.stores, self._client_id
-        )
+        aggregate = aggregate_presence(self._entry.runtime_data.stores, self._client_id)
         if aggregate.is_connected is True:
             self._cancel_pending_absence()
             self._global_is_connected = True
