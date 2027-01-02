@@ -204,18 +204,24 @@ class OpenWrtClientTracker(BaseScannerEntity):
         device = device_registry.async_get_device(
             connections={(CONNECTION_NETWORK_MAC, self._mac)}
         )
+        previous_device_name = device.name if device is not None else None
         if device is not None:
             device_registry.async_update_device(device.id, name=self._device_name())
 
-        # Older builds stored the complete client-prefixed name as an explicit
-        # registry override. Clear only that generated legacy form so HA can
-        # compose the current device name with this entity's Presence suffix.
+        # Older builds stored "<device name> <AP/Global label>" as an explicit
+        # registry override. Clear only that exact generated legacy value;
+        # preserve custom names and the current AP/Global entity label.
         entity_registry = er.async_get(self.hass)
         registry_entry = entity_registry.async_get(self.entity_id)
+        legacy_name = (
+            f"{previous_device_name} {self._base_name}"
+            if previous_device_name
+            else None
+        )
         if (
             registry_entry is not None
-            and registry_entry.name is not None
-            and registry_entry.name.endswith(" Presence")
+            and legacy_name is not None
+            and registry_entry.name == legacy_name
         ):
             entity_registry.async_update_entity(self.entity_id, name=None)
         self.async_write_ha_state()
