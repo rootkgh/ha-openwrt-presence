@@ -53,8 +53,47 @@ async def async_setup_entry(
             async_add_entities([OpenWrtClientTracker(entry, client_id, subentry_id)])
         async_add_entities([OpenWrtClientTracker(entry, client_id, None)])
 
+    device_registry = dr.async_get(hass)
+
+    @callback
+    def async_update_device_name(client_id: str) -> None:
+        """Refresh the shared device name even when all trackers are disabled."""
+        mac = client_id.removeprefix("mac:").upper()
+        candidates = [
+            (observed_at, observer_id, value)
+            for observer_id, observer in runtime.observers.items()
+            if (
+                value := observer.store.metadata_values.get(client_id, {}).get(
+                    "hostname"
+                )
+            )
+            and (
+                observed_at := observer.store.metadata_observed_at.get(
+                    client_id, {}
+                ).get("hostname")
+            )
+        ]
+        name = max(candidates)[2] if candidates else mac
+        device = device_registry.async_get_device(
+            connections={(CONNECTION_NETWORK_MAC, mac)}
+        )
+        if device is not None and device.name != name:
+            device_registry.async_update_device(device.id, name=name)
+
+    def subscribe_client_metadata(client_id: str) -> None:
+        """Track metadata independently of entity enabled/disabled state."""
+        for observer in runtime.observers.values():
+            entry.async_on_unload(
+                observer.store.subscribe_client(
+                    client_id,
+                    lambda client_id=client_id: async_update_device_name(client_id),
+                )
+            )
+        async_update_device_name(client_id)
+
     for client_id in sorted(known):
         add_client(client_id)
+        subscribe_client_metadata(client_id)
 
     @callback
     def async_client_added(client_id: str) -> None:
@@ -62,6 +101,7 @@ async def async_setup_entry(
             return
         known.add(client_id)
         add_client(client_id)
+        subscribe_client_metadata(client_id)
 
     for observer in runtime.observers.values():
         entry.async_on_unload(observer.store.subscribe_new_clients(async_client_added))
