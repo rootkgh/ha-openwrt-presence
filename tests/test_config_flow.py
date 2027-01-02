@@ -314,4 +314,3 @@ async def test_discovery_resolves_parent_created_after_discovery(hass) -> None:
     observer_ids = {subentry.unique_id for subentry in entry.subentries.values()}
     assert AGENT_ID in observer_ids
     assert second_id in observer_ids
-
