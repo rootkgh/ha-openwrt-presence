@@ -147,6 +147,11 @@ async def test_two_aps_create_one_client_device_and_three_trackers(hass) -> None
         f"{SECOND_AGENT_ID}_{CLIENT_ID}",
         "global_mac:02:00:00:00:00:01",
     }
+    assert {item.entity_id for item in entities} == {
+        f"device_tracker.client_02_00_00_00_00_01_ap_{AGENT_ID[:8]}",
+        f"device_tracker.client_02_00_00_00_00_01_ap_{SECOND_AGENT_ID[:8]}",
+        "device_tracker.client_02_00_00_00_00_01_global_presence",
+    }
     assert {item.config_subentry_id for item in entities} == {None}
 
     global_registry_entry = next(
