@@ -83,11 +83,14 @@ async def async_setup_entry(
     def subscribe_client_metadata(client_id: str) -> None:
         """Track metadata independently of entity enabled/disabled state."""
         for observer in runtime.observers.values():
+            @callback
+            def async_metadata_updated(
+                client_id: str = client_id,
+            ) -> None:
+                async_update_device_name(client_id)
+
             entry.async_on_unload(
-                observer.store.subscribe_client(
-                    client_id,
-                    lambda client_id=client_id: async_update_device_name(client_id),
-                )
+                observer.store.subscribe_client(client_id, async_metadata_updated)
             )
         async_update_device_name(client_id)
 
