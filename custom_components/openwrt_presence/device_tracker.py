@@ -223,8 +223,7 @@ class OpenWrtClientTracker(BaseScannerEntity):
                         registry_entry.device_id == device.id
                         and registry_entry.name
                         in {
-                            f"{previous_device_name} {label}"
-                            for label in legacy_labels
+                            f"{previous_device_name} {label}" for label in legacy_labels
                         }
                     ):
                         entity_registry.async_update_entity(
